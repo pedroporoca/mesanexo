@@ -1,0 +1,103 @@
+from django.db import models
+from decimal import Decimal
+from django.core.validators import MinValueValidator
+# Create your models here.
+
+class Produto(models.Model):
+    nome = models.CharField(max_length=100)
+    preco = models.DecimalField(max_digits=10, decimal_places=2)
+    ativo = models.BooleanField(default=True)
+
+    def __str__(self):
+        return self.nome
+
+
+class Mesa(models.Model):
+    numero = models.PositiveIntegerField(unique=True)
+
+    def __str__(self):
+        return f"Mesa {self.numero}"
+
+class Pedido(models.Model):
+    class Status(models.TextChoices):
+        ABERTO = "ABERTO", "Aberto"
+        FECHADO = "FECHADO", "Fechado"
+
+    mesa = models.ForeignKey(Mesa, on_delete=models.PROTECT)
+    status = models.CharField(
+        max_length=10,
+        choices=Status.choices,
+        default=Status.ABERTO,
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    @property
+    def total(self):
+        if not self.pk:
+            return Decimal(0.00)
+        return sum((item.subtotal for item in self.itens.all()), Decimal("0.00"))
+    
+    def __str__(self):
+        return f"Pedido {self.pk} - {self.mesa}"
+    @property
+    def valor_pago(self):
+        if not self.pk:
+            return Decimal("0.00")
+        return sum(
+            (pagamento.valor for pagamento in self.pagamentos.all()), Decimal("0.00"))
+
+    
+
+
+class ItemPedido(models.Model):
+    pedido = models.ForeignKey(
+        Pedido,
+        on_delete=models.CASCADE,
+        related_name="itens",
+    )
+    produto = models.ForeignKey(Produto, on_delete=models.PROTECT)
+    quantidade = models.PositiveIntegerField()
+    preco_unitario = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        editable=False,
+        default=0,
+    )
+
+    def save(self, *args, **kwargs):
+        if self._state.adding:
+            self.preco_unitario = self.produto.preco
+        super().save(*args, **kwargs)
+
+    @property
+    def subtotal(self):
+        if self.quantidade is None or self.preco_unitario is None:
+            return Decimal("0.00")
+        return self.quantidade * self.preco_unitario
+    
+    def __str__(self):
+        return f"{self.quantidade}x {self.produto.nome}"
+
+
+class Pagamento(models.Model):
+    class Forma(models.TextChoices):
+        DINHEIRO = "DINHEIRO", "Dinheiro"
+        PIX = "PIX", "Pix"
+        DEBITO = "DEBITO", "Cartão de débito"
+        CREDITO = "CREDITO", "Cartão de crédito"
+
+    pedido = models.ForeignKey(
+        Pedido,
+        on_delete=models.PROTECT,
+        related_name="pagamentos",
+    )
+    forma = models.CharField(max_length=10, choices=Forma.choices)
+    valor = models.DecimalField(
+        max_digits=10,
+        decimal_places=2,
+        validators=[MinValueValidator(Decimal("0.01"))],
+    )
+    registrado_em = models.DateTimeField(auto_now_add=True)
+
+    def __str__(self):
+        return f"{self.get_forma_display()} - R$ {self.valor}"
