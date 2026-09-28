@@ -1,11 +1,12 @@
 from django.db import models
 from decimal import Decimal
 from django.core.validators import MinValueValidator
+from django.utils import timezone
 # Create your models here.
 
 class Produto(models.Model):
     nome = models.CharField(max_length=100)
-    preco = models.DecimalField(max_digits=10, decimal_places=2)
+    preco = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     ativo = models.BooleanField(default=True)
 
     def __str__(self):
@@ -30,6 +31,16 @@ class Pedido(models.Model):
         default=Status.ABERTO,
     )
     criado_em = models.DateTimeField(auto_now_add=True)
+    fechado_em = models.DateTimeField(null=True, blank=True)
+
+    def save(self, *args, **kwargs):
+        if self.status == self.Status.FECHADO and self.fechado_em is None:
+            self.fechado_em = timezone.now()
+
+            if kwargs.get("update_fields") is not None:
+                kwargs["update_fields"] = set(kwargs["update_fields"]) | {"fechado_em"}
+
+        super().save(*args, **kwargs)
 
     @property
     def total(self):
@@ -39,6 +50,7 @@ class Pedido(models.Model):
     
     def __str__(self):
         return f"Pedido {self.pk} - {self.mesa}"
+    
     @property
     def valor_pago(self):
         if not self.pk:
@@ -46,7 +58,7 @@ class Pedido(models.Model):
         return sum(
             (pagamento.valor for pagamento in self.pagamentos.all()), Decimal("0.00"))
 
-    
+
 
 
 class ItemPedido(models.Model):
@@ -56,7 +68,7 @@ class ItemPedido(models.Model):
         related_name="itens",
     )
     produto = models.ForeignKey(Produto, on_delete=models.PROTECT)
-    quantidade = models.PositiveIntegerField()
+    quantidade = models.PositiveIntegerField(default=1, validators=[MinValueValidator(1)])
     preco_unitario = models.DecimalField(
         max_digits=10,
         decimal_places=2,
@@ -101,3 +113,6 @@ class Pagamento(models.Model):
 
     def __str__(self):
         return f"{self.get_forma_display()} - R$ {self.valor}"
+
+
+
