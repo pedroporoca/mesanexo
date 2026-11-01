@@ -1,46 +1,254 @@
 {% extends 'base.html' %}
-{% block title %}Pedido #{{ pedido.pk }} · MesaNexo{% endblock %}
+{% block title %}Pedido #{{ pedido.pk|stringformat:"03d" }} · MesaNexo{% endblock %}
 {% block content %}
-<a href="{% url 'pedidos' %}">← Voltar aos pedidos</a>
-<div class="cabecalho">
-  <div><h1>Pedido #{{ pedido.pk }}</h1><p>{{ pedido.mesa }} · {{ pedido.get_status_display }}</p></div>
-  {% if pedido.fechado_em %}<p>Fechado em {{ pedido.fechado_em|date:'d/m/Y H:i' }}</p>{% endif %}
-</div>
-<div class="colunas">
-  <section class="cartao">
-    <h2>Itens</h2>
-    <ul class="linhas">
-      {% for item in itens %}<li><span>{{ item.quantidade }}× {{ item.produto.nome }}</span><strong>R$ {{ item.subtotal|floatformat:2 }}</strong></li>
-      {% empty %}<li>Nenhum item registrado.</li>{% endfor %}
-    </ul>
-    {% if perms.pedidos.add_itempedido and item_form %}
-      <h3>Adicionar item</h3>
-      <form action="{% url 'adicionar_item' pedido.pk %}" method="post">
-        {% csrf_token %}{{ item_form.as_p }}<button type="submit">Adicionar item</button>
-      </form>
-    {% endif %}
-  </section>
-  <section class="cartao">
-    <h2>Pagamento</h2>
-    <p>Total: <strong>R$ {{ total|floatformat:2 }}</strong></p>
-    <p>Pago: <strong>R$ {{ pago|floatformat:2 }}</strong></p>
-    <p>Saldo: <strong>R$ {{ saldo|floatformat:2 }}</strong></p>
-    <ul class="linhas">
-      {% for pagamento in pagamentos %}
-        <li><span>{{ pagamento.get_forma_display }} · {{ pagamento.registrado_em|date:'d/m H:i' }}</span><strong>R$ {{ pagamento.valor|floatformat:2 }}</strong></li>
-      {% empty %}<li>Nenhum pagamento registrado.</li>{% endfor %}
-    </ul>
-    {% if perms.pedidos.add_pagamento %}
-      <h3>Registrar pagamento</h3>
-      <form action="{% url 'registrar_pagamento' pedido.pk %}" method="post">
-        {% csrf_token %}{{ pagamento_form.as_p }}<button type="submit">Registrar pagamento</button>
-      </form>
-    {% endif %}
-  </section>
-</div>
-{% if perms.pedidos.fechar_pedido and pedido.status == 'ABERTO' %}
-  <form action="{% url 'fechar_pedido' pedido.pk %}" method="post" class="fechar">
-    {% csrf_token %}<button type="submit" onclick="return confirm('Fechar este pedido e liberar a mesa?')">Fechar pedido</button>
-  </form>
+
+<!-- ALERTA DE STATUS SUPERIOR -->
+{% if pedido.status == 'FECHADO' and saldo <= 0 %}
+  <div class="status-banner banner-success">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="banner-icon">
+      <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14"/>
+      <polyline points="22 4 12 14.01 9 11.01"/>
+    </svg>
+    <span>Pedido totalmente pago e fechado</span>
+  </div>
+{% elif pedido.status == 'FECHADO' and saldo > 0 %}
+  <div class="status-banner banner-warning">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="banner-icon">
+      <circle cx="12" cy="12" r="10"/>
+      <line x1="12" y1="8" x2="12" y2="12"/>
+      <line x1="12" y1="16" x2="12.01" y2="16"/>
+    </svg>
+    <span>Pedido fechado com saldo pendente de R$ {{ saldo|floatformat:2 }}</span>
+  </div>
+{% else %}
+  <div class="status-banner banner-info">
+    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="banner-icon">
+      <circle cx="12" cy="12" r="10"/>
+      <polyline points="12 6 12 12 16 14"/>
+    </svg>
+    <span>Pedido em andamento · Consumo ativo na Mesa {{ pedido.mesa.numero|stringformat:"02d" }}</span>
+  </div>
 {% endif %}
+
+<!-- CABEÇALHO DO PEDIDO -->
+<div class="page-header order-detail-header">
+  <div class="header-titles">
+    <h1 class="page-title">Pedido #{{ pedido.pk|stringformat:"03d" }} — Mesa {{ pedido.mesa.numero|stringformat:"02d" }}</h1>
+    <p class="page-subtitle">Histórico de consumo e liquidação da mesa</p>
+  </div>
+
+  <div class="header-actions">
+    {% if pedido.status == 'FECHADO' %}
+      <span class="badge-status-closed">Fechado</span>
+    {% else %}
+      <span class="badge-status-open">Aberto</span>
+    {% endif %}
+    <a href="{% url 'mesas' %}" class="btn btn-outline">Voltar às Mesas</a>
+  </div>
+</div>
+
+<!-- MÉTRICAS DE TEMPO (3 CARDS LADO A LADO) -->
+<div class="time-metrics-grid">
+  <div class="time-metric-card">
+    <span class="metric-label">ABERTURA</span>
+    <h3 class="metric-value">{{ pedido.criado_em|date:"H:i" }}</h3>
+  </div>
+  <div class="time-metric-card">
+    <span class="metric-label">FECHAMENTO</span>
+    <h3 class="metric-value">
+      {% if pedido.fechado_em %}
+        {{ pedido.fechado_em|date:"H:i" }}
+      {% else %}
+        —
+      {% endif %}
+    </h3>
+  </div>
+  <div class="time-metric-card">
+    <span class="metric-label">DURAÇÃO</span>
+    <h3 class="metric-value">{{ duracao }}</h3>
+  </div>
+</div>
+
+<!-- TABELA DE ITENS CONSUMIDOS -->
+<div class="content-card">
+  <div class="card-header-flex">
+    <h2 class="card-title">Itens Consumidos</h2>
+    {% if perms.pedidos.add_itempedido and pedido.status == 'ABERTO' %}
+      <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-add-item').style.display='flex'">
+        + Adicionar ao Pedido
+      </button>
+    {% endif %}
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>Item / Produto</th>
+          <th class="text-center">Quantidade</th>
+          <th class="text-right">Valor Unitário</th>
+          <th class="text-right">Subtotal</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for item in itens %}
+          <tr>
+            <td class="text-bold">{{ item.produto.nome }}</td>
+            <td class="text-center">{{ item.quantidade }}</td>
+            <td class="text-right text-muted">R$ {{ item.preco_unitario|floatformat:2 }}</td>
+            <td class="text-right text-bold">R$ {{ item.subtotal|floatformat:2 }}</td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4" class="table-empty">Nenhum item adicionado a este pedido ainda.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- SEÇÃO INFERIOR: DUAS COLUNAS LADO A LADO -->
+<div class="financial-split-grid">
+  <!-- Coluna 1: Registro de Transações -->
+  <div class="content-card">
+    <div class="card-header-flex">
+      <h2 class="card-title">Registro de Transações</h2>
+      {% if perms.pedidos.add_pagamento and saldo > 0 %}
+        <button type="button" class="btn btn-success btn-sm" onclick="document.getElementById('modal-add-payment').style.display='flex'">
+          + Registrar Pagamento
+        </button>
+      {% endif %}
+    </div>
+
+    <div class="transactions-list">
+      {% for pag in pagamentos %}
+        <div class="transaction-row">
+          <div class="tx-info">
+            <strong class="tx-method">{{ pag.get_forma_display }}</strong>
+            <span class="tx-time">Pago às {{ pag.registrado_em|date:"H:i" }}</span>
+          </div>
+          <span class="tx-value">R$ {{ pag.valor|floatformat:2 }}</span>
+        </div>
+      {% empty %}
+        <p class="no-records">Nenhum pagamento registrado nesta comanda.</p>
+      {% endfor %}
+    </div>
+  </div>
+
+  <!-- Coluna 2: Card de Totais e Ações -->
+  <div class="content-card total-summary-card">
+    <div class="total-row">
+      <span class="total-label">TOTAL DO PEDIDO</span>
+      <span class="total-base-val">R$ {{ total|floatformat:2 }}</span>
+    </div>
+
+    <div class="total-main-box">
+      <span class="total-label">TOTAL RECEBIDO</span>
+      <h2 class="total-big-number">R$ {{ pago|floatformat:2 }}</h2>
+    </div>
+
+    <div class="settlement-badge-box">
+      {% if saldo <= 0 and total > 0 %}
+        <span class="settlement-pill pill-settled">
+          <span class="status-dot dot-free"></span> Saldo Liquidado
+        </span>
+      {% elif saldo > 0 %}
+        <span class="settlement-pill pill-unsettled">
+          Saldo Restante: <strong>R$ {{ saldo|floatformat:2 }}</strong>
+        </span>
+      {% else %}
+        <span class="settlement-pill pill-settled">Sem consumo registrado</span>
+      {% endif %}
+    </div>
+
+    {% if perms.pedidos.fechar_pedido and pedido.status == 'ABERTO' %}
+      <div class="close-order-box">
+        <form action="{% url 'fechar_pedido' pedido.pk %}" method="post">
+          {% csrf_token %}
+          <button type="submit" class="btn btn-danger-outline btn-block" onclick="return confirm('Deseja fechar esta comanda e liberar a mesa para novos clientes?')">
+            Encerrar Consumo & Fechar Pedido
+          </button>
+        </form>
+      </div>
+    {% endif %}
+  </div>
+</div>
+
+<!-- MODAL: ADICIONAR ITEM -->
+{% if perms.pedidos.add_itempedido and item_form %}
+<div id="modal-add-item" class="modal-backdrop" style="display: none;">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 class="modal-title">Adicionar ao Pedido</h2>
+      <button type="button" class="modal-close-btn" onclick="document.getElementById('modal-add-item').style.display='none'">✕</button>
+    </div>
+
+    <form action="{% url 'adicionar_item' pedido.pk %}" method="post" class="modal-form">
+      {% csrf_token %}
+      <div class="form-group">
+        <label for="id_produto">Selecione o produto do cardápio:</label>
+        <select name="produto" id="id_produto" required class="form-control">
+          {% for p in produtos_disponiveis %}
+            <option value="{{ p.pk }}">{{ p.nome }} — R$ {{ p.preco|floatformat:2 }}</option>
+          {% endfor %}
+        </select>
+      </div>
+
+      <div class="form-group">
+        <label for="id_quantidade">Quantidade:</label>
+        <input type="number" name="quantidade" id="id_quantidade" value="1" min="1" required class="form-control">
+      </div>
+
+      <div class="modal-footer">
+        <button type="submit" class="btn btn-primary btn-block">
+          + Adicionar ao Pedido
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
+<!-- MODAL: REGISTRAR PAGAMENTO -->
+{% if perms.pedidos.add_pagamento %}
+<div id="modal-add-payment" class="modal-backdrop" style="display: none;">
+  <div class="modal-box">
+    <div class="modal-header">
+      <h2 class="modal-title">Registrar Pagamento</h2>
+      <button type="button" class="modal-close-btn" onclick="document.getElementById('modal-add-payment').style.display='none'">✕</button>
+    </div>
+
+    <div class="payment-due-alert">
+      <span>Saldo a Pagar</span>
+      <strong>R$ {{ saldo|floatformat:2 }}</strong>
+    </div>
+
+    <form action="{% url 'registrar_pagamento' pedido.pk %}" method="post" class="modal-form">
+      {% csrf_token %}
+      <div class="form-group">
+        <label for="id_valor_pag">Valor a ser pago neste registro (R$):</label>
+        <input type="number" step="0.01" min="0.01" max="{{ saldo }}" name="valor" id="id_valor_pag" value="{{ saldo|stringformat:'.2f' }}" required class="form-control input-highlight">
+      </div>
+
+      <div class="form-group">
+        <label for="id_forma_pag">Método de pagamento:</label>
+        <select name="forma" id="id_forma_pag" required class="form-control">
+          <option value="PIX">Pix</option>
+          <option value="DINHEIRO">Dinheiro</option>
+          <option value="DEBITO">Cartão Débito</option>
+          <option value="CREDITO">Cartão Crédito</option>
+        </select>
+      </div>
+
+      <div class="modal-footer">
+        <button type="submit" class="btn btn-primary btn-block">
+          ✓ Confirmar Pagamento
+        </button>
+      </div>
+    </form>
+  </div>
+</div>
+{% endif %}
+
 {% endblock %}

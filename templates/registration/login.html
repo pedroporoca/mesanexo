@@ -1,17 +1,51 @@
 {% extends 'base.html' %}
-{% block title %}Entrar · MesaNexo{% endblock %}
+{% block title %}Entrar no Sistema · MesaNexo{% endblock %}
 {% block content %}
-<section class="cartao login">
-  <h1>Entrar no MesaNexo</h1>
-  {% if form.errors %}<p class="aviso error">Usuário ou senha inválidos.</p>{% endif %}
-  <form method="post">
+<div class="card-login-figma">
+  <div class="login-topo-marca">
+    <div class="logo-icone-login">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+        <path d="M18 2v8a4 4 0 0 1-4 4H6"/>
+        <path d="M6 2v20"/>
+        <path d="M18 14v8"/>
+        <path d="M10 2v6"/>
+        <path d="M14 2v6"/>
+      </svg>
+    </div>
+    <div class="login-textos-marca">
+      <h1 class="login-titulo">MesaNexo</h1>
+      <span class="login-subtitulo">BAR MANAGEMENT</span>
+    </div>
+  </div>
+
+  <p class="login-instrucao">Informe suas credenciais individuais para acessar o sistema.</p>
+
+  {% if form.errors %}
+    <div class="alert alert-error" role="alert">
+      <span class="alert-icon">✕</span>
+      <span class="alert-text">Usuário ou senha inválidos. Confira seus dados.</span>
+    </div>
+  {% endif %}
+
+  <form method="post" class="form-login-figma">
     {% csrf_token %}
-    <label for="id_username">Usuário</label>
-    {{ form.username }}
-    <label for="id_password">Senha</label>
-    {{ form.password }}
+    <div class="grupo-campo">
+      <label for="id_username">Usuário</label>
+      <input type="text" name="username" id="id_username" placeholder="Seu nome de usuário" required autofocus autocomplete="username">
+    </div>
+
+    <div class="grupo-campo">
+      <label for="id_password">Senha</label>
+      <input type="password" name="password" id="id_password" placeholder="••••••••" required autocomplete="current-password">
+    </div>
+
     <input type="hidden" name="next" value="{{ next }}">
-    <button type="submit">Entrar</button>
+
+    <div class="acoes-login">
+      <button type="submit" class="btn btn-primary btn-block">
+        Entrar no Sistema
+      </button>
+    </div>
   </form>
-</section>
+</div>
 {% endblock %}

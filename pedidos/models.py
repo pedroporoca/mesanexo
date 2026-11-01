@@ -58,11 +58,20 @@ class Pedido(models.Model):
         return f"Pedido {self.pk} - {self.mesa}"
     
     @property
-    def valor_pago(self):
+    def total_pago(self):
         if not self.pk:
             return Decimal("0.00")
         return sum(
-            (pagamento.valor for pagamento in self.pagamentos.all()), Decimal("0.00"))
+            (pagamento.valor for pagamento in self.pagamentos.all()), Decimal("0.00")
+        )
+
+    @property
+    def valor_pago(self):
+        return self.total_pago
+
+    @property
+    def saldo_pendente(self):
+        return self.total - self.total_pago
 
 
 

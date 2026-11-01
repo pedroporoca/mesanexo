@@ -4,19 +4,19 @@ from django.core.management.base import BaseCommand
 
 PERFIS = {
     "Administrador": {
-        "auth": {"add_user", "view_user"},
+        "auth": {"add_user", "change_user", "delete_user", "view_user"},
         "pedidos": {
-            "add_produto", "change_produto", "view_produto",
-            "add_mesa", "change_mesa", "view_mesa",
+            "add_produto", "change_produto", "delete_produto", "view_produto",
+            "add_mesa", "change_mesa", "delete_mesa", "view_mesa",
             "add_pedido", "change_pedido", "view_pedido", "fechar_pedido",
-            "add_itempedido", "change_itempedido", "view_itempedido",
+            "add_itempedido", "change_itempedido", "delete_itempedido", "view_itempedido",
             "add_pagamento", "view_pagamento", "ver_relatorios",
         },
     },
     "Atendimento": {
         "pedidos": {
             "view_mesa", "view_produto", "add_pedido", "view_pedido",
-            "add_itempedido", "view_itempedido",
+            "add_itempedido", "change_itempedido", "delete_itempedido", "view_itempedido",
         },
     },
     "Caixa": {

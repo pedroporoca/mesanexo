@@ -4,18 +4,37 @@ from . import views
 
 
 urlpatterns = [
+    # Início
     path("", views.inicio, name="inicio"),
+
+    # Mesas
     path("mesas/", views.mesas, name="mesas"),
+    path("mesas/nova/", views.criar_mesa, name="criar_mesa"),
+    path("mesas/<int:mesa_id>/editar/", views.editar_mesa, name="editar_mesa"),
+    path("mesas/<int:mesa_id>/excluir/", views.excluir_mesa, name="excluir_mesa"),
     path("mesas/<int:mesa_id>/abrir/", views.abrir_pedido, name="abrir_pedido"),
+
+    # Pedidos
     path("pedidos/", views.pedidos, name="pedidos"),
     path("pedidos/<int:pedido_id>/", views.pedido_detalhe, name="pedido_detalhe"),
     path("pedidos/<int:pedido_id>/itens/", views.adicionar_item, name="adicionar_item"),
     path("pedidos/<int:pedido_id>/pagamentos/", views.registrar_pagamento, name="registrar_pagamento"),
     path("pedidos/<int:pedido_id>/fechar/", views.fechar_pedido, name="fechar_pedido"),
+
+    # Produtos
     path("produtos/", views.produtos, name="produtos"),
     path("produtos/novo/", views.criar_produto, name="criar_produto"),
     path("produtos/<int:produto_id>/editar/", views.editar_produto, name="editar_produto"),
+    path("produtos/<int:produto_id>/alternar-status/", views.alternar_status_produto, name="alternar_status_produto"),
+    path("produtos/<int:produto_id>/excluir/", views.excluir_produto, name="excluir_produto"),
+
+    # Usuários
     path("usuarios/", views.usuarios, name="usuarios"),
     path("usuarios/novo/", views.criar_usuario, name="criar_usuario"),
+    path("usuarios/<int:user_id>/editar/", views.editar_usuario, name="editar_usuario"),
+    path("usuarios/<int:user_id>/alternar-status/", views.alternar_status_usuario, name="alternar_status_usuario"),
+    path("usuarios/<int:user_id>/senha/", views.redefinir_senha_usuario, name="redefinir_senha_usuario"),
+
+    # Relatórios
     path("relatorio/", views.relatorio, name="relatorio"),
 ]

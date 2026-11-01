@@ -1,10 +1,50 @@
 {% extends 'base.html' %}
 {% block title %}{{ titulo }} · MesaNexo{% endblock %}
 {% block content %}
-<section class="cartao formulario">
-  <h1>{{ titulo }}</h1>
-  <form method="post">
-    {% csrf_token %}{{ form.as_p }}<button type="submit">Salvar</button>
+<div class="back-nav-bar">
+  {% if voltar_url %}
+    <a href="{% url voltar_url %}" class="back-link">← Voltar para {{ voltar_url|capfirst }}</a>
+  {% else %}
+    <a href="javascript:history.back()" class="back-link">← Voltar</a>
+  {% endif %}
+</div>
+
+<div class="content-card form-card-centered">
+  <div class="form-card-header">
+    <h1 class="form-card-title">{{ titulo }}</h1>
+  </div>
+
+  <form method="post" novalidate class="standard-form">
+    {% csrf_token %}
+
+    {% if form.non_field_errors %}
+      <div class="alert alert-error">
+        {% for error in form.non_field_errors %}<p>{{ error }}</p>{% endfor %}
+      </div>
+    {% endif %}
+
+    {% for field in form %}
+      <div class="form-group {% if field.errors %}has-error{% endif %}">
+        <label for="{{ field.id_for_label }}" class="form-label">
+          {{ field.label }}
+          {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+        </label>
+        {{ field }}
+        {% if field.help_text %}
+          <small class="form-help-text">{{ field.help_text }}</small>
+        {% endif %}
+        {% for error in field.errors %}
+          <span class="field-error-msg">{{ error }}</span>
+        {% endfor %}
+      </div>
+    {% endfor %}
+
+    <div class="form-actions-bar">
+      <button type="submit" class="btn btn-primary">Salvar</button>
+      {% if voltar_url %}
+        <a href="{% url voltar_url %}" class="btn btn-secondary">Cancelar</a>
+      {% endif %}
+    </div>
   </form>
-</section>
+</div>
 {% endblock %}
