@@ -14,7 +14,7 @@
     <h1 class="form-card-title">{{ titulo }}</h1>
   </div>
 
-  <form method="post" novalidate class="standard-form">
+  <form method="post" enctype="multipart/form-data" novalidate class="standard-form">
     {% csrf_token %}
 
     {% if form.non_field_errors %}
@@ -24,20 +24,222 @@
     {% endif %}
 
     {% for field in form %}
-      <div class="form-group {% if field.errors %}has-error{% endif %}">
-        <label for="{{ field.id_for_label }}" class="form-label">
-          {{ field.label }}
-          {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
-        </label>
-        {{ field }}
-        {% if field.help_text %}
-          <small class="form-help-text">{{ field.help_text }}</small>
-        {% endif %}
-        {% for error in field.errors %}
-          <span class="field-error-msg">{{ error }}</span>
-        {% endfor %}
-      </div>
+      {% if is_produto and field.name in 'foto foto_url remover_foto' %}
+        {# Renderizado de forma customizada abaixo para produtos #}
+      {% else %}
+        <div class="form-group {% if field.errors %}has-error{% endif %}">
+          <label for="{{ field.id_for_label }}" class="form-label">
+            {{ field.label }}
+            {% if field.field.required %}<span class="text-danger">*</span>{% endif %}
+          </label>
+          {{ field }}
+          {% if field.help_text %}
+            <small class="form-help-text">{{ field.help_text }}</small>
+          {% endif %}
+          {% for error in field.errors %}
+            <span class="field-error-msg">{{ error }}</span>
+          {% endfor %}
+        </div>
+      {% endif %}
     {% endfor %}
+
+    {% if is_produto %}
+      <!-- SEÇÃO ESPECIAL DE IMAGEM DO PRODUTO (BUSCA AUTOMÁTICA E MANUAL) -->
+      <div class="form-group">
+        <label class="form-label">Imagem do Produto</label>
+        
+        <div class="image-selector-widget">
+          <!-- Pré-visualização da imagem atual / selecionada -->
+          <div class="image-preview-container">
+            <div class="image-preview-frame" id="preview-frame">
+              {% if produto.imagem_url %}
+                <img src="{{ produto.imagem_url }}" alt="Preview" id="preview-img">
+              {% else %}
+                <span class="placeholder-icon" id="preview-placeholder">🍽️</span>
+                <img src="" alt="Preview" id="preview-img" style="display: none;">
+              {% endif %}
+            </div>
+            <div class="image-preview-info">
+              <span class="image-preview-status" id="preview-status">
+                {% if produto.imagem_url %}Foto cadastrada{% else %}Nenhuma foto selecionada{% endif %}
+              </span>
+              <span class="image-preview-desc">
+                Você pode pesquisar uma imagem automaticamente ou enviar um arquivo do seu dispositivo.
+              </span>
+            </div>
+          </div>
+
+          <!-- 1. Pesquisa Automática via API REST -->
+          <div class="image-search-box">
+            <label class="form-label" style="font-size: 0.8rem; margin-bottom: 0.35rem;">
+              🔍 Pesquisa Automática de Imagens (via API REST)
+            </label>
+            <div class="image-search-bar">
+              <input type="text" id="input-termo-busca" class="form-control" placeholder="Ex: Cerveja, Caipirinha, Porção...">
+              <button type="button" class="btn btn-secondary" id="btn-pesquisar-imagem">
+                Pesquisar
+              </button>
+            </div>
+            <small class="form-help-text" id="msg-busca-status">
+              Dica: clique em "Pesquisar" ou digite o nome do produto acima. Se não escolher nenhuma foto, buscaremos uma automaticamente ao salvar!
+            </small>
+
+            <!-- Grid de candidatos retornados pela API -->
+            <div class="image-suggestions-grid" id="grid-sugestoes" style="display: none;"></div>
+          </div>
+
+          <!-- Campo oculto/link com a URL selecionada -->
+          <div style="margin-top: 1rem;">
+            {{ form.foto_url }}
+            {% for error in form.foto_url.errors %}
+              <span class="field-error-msg">{{ error }}</span>
+            {% endfor %}
+          </div>
+
+          <!-- 2. Opção de Alterar Foto Manualmente (Upload de Arquivo) -->
+          <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
+            <label for="id_foto_manual" class="form-label" style="font-size: 0.82rem;">
+              📁 Ou envie uma foto manualmente do seu computador:
+            </label>
+            {{ form.foto }}
+            {% for error in form.foto.errors %}
+              <span class="field-error-msg">{{ error }}</span>
+            {% endfor %}
+          </div>
+
+          {% if produto.imagem_url %}
+            <div style="margin-top: 0.85rem; padding-top: 0.75rem; border-top: 1px dashed var(--border-color);">
+              <label style="display: flex; align-items: center; gap: 0.5rem; font-size: 0.85rem; color: var(--red-dark); cursor: pointer;">
+                {{ form.remover_foto }}
+                <span>Remover foto atual do produto</span>
+              </label>
+            </div>
+          {% endif %}
+        </div>
+      </div>
+
+      <!-- SCRIPT INTERATIVO DE BUSCA AUTOMÁTICA E PREVIEW -->
+      <script>
+        document.addEventListener("DOMContentLoaded", function () {
+          const inputNome = document.getElementById("id_nome_produto");
+          const inputBusca = document.getElementById("input-termo-busca");
+          const btnBusca = document.getElementById("btn-pesquisar-imagem");
+          const gridSugestoes = document.getElementById("grid-sugestoes");
+          const msgBuscaStatus = document.getElementById("msg-busca-status");
+          const inputFotoUrl = document.getElementById("id_foto_url");
+          const inputFotoManual = document.getElementById("id_foto_manual");
+          const previewImg = document.getElementById("preview-img");
+          const previewPlaceholder = document.getElementById("preview-placeholder");
+          const previewStatus = document.getElementById("preview-status");
+
+          // Sincroniza termo de busca inicial com o nome do produto
+          if (inputNome && inputBusca && !inputBusca.value) {
+            inputBusca.value = inputNome.value;
+          }
+
+          if (inputNome) {
+            inputNome.addEventListener("change", function () {
+              if (!inputBusca.value) {
+                inputBusca.value = inputNome.value;
+              }
+            });
+          }
+
+          // Função para buscar imagens na API REST do Django
+          async function buscarImagensAPI(termo) {
+            if (!termo || termo.trim().length === 0) return;
+            msgBuscaStatus.textContent = "Buscando sugestões de imagens na API...";
+            gridSugestoes.style.display = "grid";
+            gridSugestoes.innerHTML = "<p style='grid-column: 1/-1; font-size: 0.85rem; color: var(--text-muted);'>Pesquisando imagens candidatas...</p>";
+
+            try {
+              const url = "/api/produtos/buscar-imagens/?q=" + encodeURIComponent(termo.trim());
+              const response = await fetch(url);
+              if (!response.ok) throw new Error("Erro na API de busca de imagens");
+              const data = await response.json();
+
+              if (!data.resultados || data.resultados.length === 0) {
+                gridSugestoes.innerHTML = "<p style='grid-column: 1/-1; font-size: 0.85rem; color: var(--text-muted);'>Nenhuma imagem encontrada. Você pode enviar uma foto manualmente abaixo.</p>";
+                msgBuscaStatus.textContent = "Nenhuma sugestão encontrada.";
+                return;
+              }
+
+              gridSugestoes.innerHTML = "";
+              msgBuscaStatus.textContent = "Clique em uma das imagens sugeridas abaixo para selecionar:";
+
+              data.resultados.forEach(item => {
+                const card = document.createElement("div");
+                card.className = "suggestion-card";
+                card.title = item.title;
+                card.innerHTML = `
+                  <img src="${item.thumb}" alt="${item.title}" loading="lazy">
+                  <span class="suggestion-card-title">${item.title}</span>
+                `;
+
+                card.addEventListener("click", function () {
+                  // Marca card selecionado
+                  document.querySelectorAll(".suggestion-card").forEach(c => c.classList.remove("selected"));
+                  card.classList.add("selected");
+
+                  // Atualiza campo foto_url e preview
+                  const selectedUrl = item.thumb || item.url;
+                  inputFotoUrl.value = selectedUrl;
+                  previewImg.src = selectedUrl;
+                  previewImg.style.display = "block";
+                  if (previewPlaceholder) previewPlaceholder.style.display = "none";
+                  previewStatus.textContent = "Imagem selecionada da busca automática";
+
+                  // Se havia upload manual, limpa para priorizar a foto selecionada
+                  if (inputFotoManual) inputFotoManual.value = "";
+                });
+
+                gridSugestoes.appendChild(card);
+              });
+            } catch (err) {
+              console.error(err);
+              gridSugestoes.innerHTML = "<p style='grid-column: 1/-1; font-size: 0.85rem; color: var(--red-dark);'>Não foi possível consultar a API de imagens no momento.</p>";
+              msgBuscaStatus.textContent = "Erro ao buscar imagens.";
+            }
+          }
+
+          if (btnBusca) {
+            btnBusca.addEventListener("click", function () {
+              const termo = inputBusca.value || (inputNome ? inputNome.value : "");
+              buscarImagensAPI(termo);
+            });
+          }
+
+          if (inputBusca) {
+            inputBusca.addEventListener("keydown", function (e) {
+              if (e.key === "Enter") {
+                e.preventDefault();
+                buscarImagensAPI(inputBusca.value);
+              }
+            });
+          }
+
+          // Preview instantâneo quando o usuário escolhe um arquivo manual do computador
+          if (inputFotoManual) {
+            inputFotoManual.addEventListener("change", function () {
+              const file = this.files[0];
+              if (file) {
+                const reader = new FileReader();
+                reader.onload = function (e) {
+                  previewImg.src = e.target.result;
+                  previewImg.style.display = "block";
+                  if (previewPlaceholder) previewPlaceholder.style.display = "none";
+                  previewStatus.textContent = "Foto carregada manualmente (" + file.name + ")";
+                  // Limpa seleção automática para não conflitar
+                  inputFotoUrl.value = "";
+                  document.querySelectorAll(".suggestion-card").forEach(c => c.classList.remove("selected"));
+                };
+                reader.readAsDataURL(file);
+              }
+            });
+          }
+        });
+      </script>
+    {% endif %}
 
     <div class="form-actions-bar">
       <button type="submit" class="btn btn-primary">Salvar</button>

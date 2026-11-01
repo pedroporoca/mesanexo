@@ -1,7 +1,9 @@
 from decimal import Decimal
-from io import StringIO
+from io import BytesIO, StringIO
 
+from PIL import Image
 from django.contrib.auth.models import Group, User
+from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
@@ -210,3 +212,94 @@ class FluxoPorPerfilTests(TestCase):
         self.assertEqual(pedido.total_pago, Decimal("14.00"))
         self.assertEqual(pedido.valor_pago, Decimal("14.00"))
         self.assertEqual(pedido.saldo_pendente, Decimal("10.00"))
+
+
+class ApiProdutoImagemTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("configurar_perfis", stdout=StringIO())
+        cls.admin = User.objects.create_user(
+            username="admin_api", password="SenhaForte#123"
+        )
+        cls.admin.groups.add(Group.objects.get(name="Administrador"))
+
+        cls.atendente = User.objects.create_user(
+            username="garcom_api", password="SenhaForte#123"
+        )
+        cls.atendente.groups.add(Group.objects.get(name="Atendimento"))
+
+    def _criar_imagem_teste(self):
+        buffer = BytesIO()
+        img = Image.new("RGB", (50, 50), color="orange")
+        img.save(buffer, format="JPEG")
+        return SimpleUploadedFile("cerveja_teste.jpg", buffer.getvalue(), content_type="image/jpeg")
+
+    def test_api_buscar_imagens_endpoint(self):
+        url = reverse("api-buscar-imagens")
+        resp = self.client.get(url, {"q": "caipirinha"})
+        self.assertEqual(resp.status_code, 200)
+        data = resp.json()
+        self.assertIn("resultados", data)
+        self.assertEqual(data["termo"], "caipirinha")
+        self.assertGreater(len(data["resultados"]), 0)
+
+    def test_api_criar_produto_com_busca_automatica(self):
+        self.client.force_login(self.admin)
+        url = reverse("api-produto-list")
+        resp = self.client.post(url, {
+            "nome": "Cerveja Heineken",
+            "preco": "14.50",
+            "auto_buscar_imagem": True,
+        }, content_type="application/json")
+
+        self.assertEqual(resp.status_code, 201)
+        data = resp.json()
+        self.assertEqual(data["nome"], "Cerveja Heineken")
+        self.assertIsNotNone(data["imagem_url"])
+        self.assertTrue(data["imagem_url"].startswith("http"))
+
+    def test_api_alterar_foto_manualmente_via_url_e_arquivo(self):
+        self.client.force_login(self.admin)
+        produto = Produto.objects.create(nome="Drink Especial", preco=Decimal("25.00"))
+
+        url_alterar = reverse("api-produto-alterar-foto", args=[produto.pk])
+
+        # 1. Alterar foto passando URL
+        nova_url = "https://images.unsplash.com/photo-1551024709-8f23befc6f87"
+        resp_url = self.client.post(url_alterar, {
+            "foto_url": nova_url
+        }, content_type="application/json")
+        self.assertEqual(resp_url.status_code, 200)
+        produto.refresh_from_db()
+        self.assertEqual(produto.foto_url, nova_url)
+        self.assertEqual(produto.imagem_url, nova_url)
+
+        # 2. Alterar foto enviando arquivo
+        foto_upload = self._criar_imagem_teste()
+        resp_file = self.client.post(url_alterar, {
+            "foto": foto_upload
+        })
+        self.assertEqual(resp_file.status_code, 200)
+        produto.refresh_from_db()
+        self.assertTrue(bool(produto.foto))
+        self.assertIn(".jpg", produto.imagem_url)
+
+        # 3. Remover foto
+        resp_remover = self.client.post(url_alterar, {
+            "remover_foto": True
+        }, content_type="application/json")
+        self.assertEqual(resp_remover.status_code, 200)
+        produto.refresh_from_db()
+        self.assertFalse(bool(produto.foto))
+        self.assertIsNone(produto.foto_url)
+        self.assertIsNone(produto.imagem_url)
+
+    def test_api_permissao_para_alterar_foto(self):
+        produto = Produto.objects.create(nome="Petisco", preco=Decimal("30.00"))
+        url_alterar = reverse("api-produto-alterar-foto", args=[produto.pk])
+
+        # Usuário sem permissão de Administrador (Atendimento)
+        self.client.force_login(self.atendente)
+        resp = self.client.post(url_alterar, {"foto_url": "https://exemplo.com/foto.jpg"}, content_type="application/json")
+        self.assertEqual(resp.status_code, 403)
+
