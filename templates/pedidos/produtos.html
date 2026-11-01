@@ -27,7 +27,16 @@
       <tbody>
         {% for produto in produtos %}
           <tr class="{% if not produto.ativo %}row-inactive{% endif %}">
-            <td class="text-bold">{{ produto.nome }}</td>
+            <td class="text-bold">
+              <div class="product-cell">
+                {% if produto.imagem_url %}
+                  <img src="{{ produto.imagem_url }}" alt="{{ produto.nome }}" class="product-thumb" loading="lazy">
+                {% else %}
+                  <div class="product-thumb-placeholder" title="Sem foto cadastrada">🍽️</div>
+                {% endif %}
+                <span>{{ produto.nome }}</span>
+              </div>
+            </td>
             <td><strong>R$ {{ produto.preco|floatformat:2 }}</strong></td>
             <td>
               {% if produto.ativo %}

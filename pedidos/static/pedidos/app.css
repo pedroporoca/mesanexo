@@ -738,6 +738,143 @@ a {
   color: var(--orange-figma);
 }
 
+.product-cell {
+  display: flex;
+  align-items: center;
+  gap: 0.85rem;
+}
+
+.product-thumb {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  object-fit: cover;
+  border: 1px solid var(--border-color);
+  background-color: #f8fafc;
+  flex-shrink: 0;
+}
+
+.product-thumb-placeholder {
+  width: 44px;
+  height: 44px;
+  border-radius: 8px;
+  background-color: #f1f5f9;
+  border: 1px solid var(--border-color);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 1.25rem;
+  flex-shrink: 0;
+}
+
+/* WIDGET DE IMAGEM DO PRODUTO */
+.image-selector-widget {
+  background: #f8fafc;
+  border: 1.5px dashed var(--border-color);
+  border-radius: 12px;
+  padding: 1.25rem;
+  margin-top: 0.5rem;
+}
+
+.image-preview-container {
+  display: flex;
+  align-items: center;
+  gap: 1.25rem;
+  margin-bottom: 1rem;
+}
+
+.image-preview-frame {
+  width: 90px;
+  height: 90px;
+  border-radius: 10px;
+  border: 1px solid var(--border-color);
+  background: #ffffff;
+  overflow: hidden;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  flex-shrink: 0;
+}
+
+.image-preview-frame img {
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+
+.image-preview-frame .placeholder-icon {
+  font-size: 2rem;
+  color: var(--text-subtle);
+}
+
+.image-preview-info {
+  display: flex;
+  flex-direction: column;
+  gap: 0.25rem;
+}
+
+.image-preview-status {
+  font-size: 0.88rem;
+  font-weight: 700;
+  color: var(--text-dark);
+}
+
+.image-preview-desc {
+  font-size: 0.8rem;
+  color: var(--text-muted);
+}
+
+.image-search-bar {
+  display: flex;
+  gap: 0.5rem;
+  margin-bottom: 0.75rem;
+}
+
+.image-suggestions-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(90px, 1fr));
+  gap: 0.75rem;
+  margin-top: 0.75rem;
+}
+
+.suggestion-card {
+  border: 2px solid var(--border-color);
+  border-radius: 8px;
+  overflow: hidden;
+  cursor: pointer;
+  background: white;
+  transition: all 0.15s ease;
+  position: relative;
+}
+
+.suggestion-card:hover {
+  transform: translateY(-2px);
+  border-color: var(--orange-figma);
+  box-shadow: 0 4px 10px rgba(243, 108, 33, 0.15);
+}
+
+.suggestion-card.selected {
+  border-color: var(--orange-figma);
+  box-shadow: 0 0 0 2px var(--orange-figma);
+}
+
+.suggestion-card img {
+  width: 100%;
+  height: 65px;
+  object-fit: cover;
+  display: block;
+}
+
+.suggestion-card-title {
+  font-size: 0.65rem;
+  color: var(--text-muted);
+  padding: 0.25rem;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  display: block;
+}
+
 .badge-status-paid {
   display: inline-block;
   padding: 0.25rem 0.65rem;

@@ -263,7 +263,7 @@ def produtos(request):
 @login_required
 @permission_required("pedidos.add_produto", raise_exception=True)
 def criar_produto(request):
-    form = ProdutoForm(request.POST or None)
+    form = ProdutoForm(request.POST or None, request.FILES or None)
     if request.method == "POST" and form.is_valid():
         produto = form.save()
         messages.success(request, f"Produto '{produto.nome}' cadastrado com sucesso.")
@@ -272,6 +272,7 @@ def criar_produto(request):
         "titulo": "Novo produto",
         "form": form,
         "voltar_url": "produtos",
+        "is_produto": True,
     })
 
 
@@ -279,7 +280,7 @@ def criar_produto(request):
 @permission_required("pedidos.change_produto", raise_exception=True)
 def editar_produto(request, produto_id):
     produto = get_object_or_404(Produto, pk=produto_id)
-    form = ProdutoForm(request.POST or None, instance=produto)
+    form = ProdutoForm(request.POST or None, request.FILES or None, instance=produto)
     if request.method == "POST" and form.is_valid():
         form.save()
         messages.success(request, f"Produto '{produto.nome}' atualizado com sucesso.")
@@ -288,6 +289,8 @@ def editar_produto(request, produto_id):
         "titulo": f"Editar {produto.nome}",
         "form": form,
         "voltar_url": "produtos",
+        "is_produto": True,
+        "produto": produto,
     })
 
 

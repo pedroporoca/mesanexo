@@ -29,18 +29,56 @@ class MesaForm(forms.ModelForm):
 
 
 class ProdutoForm(forms.ModelForm):
+    foto = forms.ImageField(
+        required=False,
+        label="Foto do produto (Upload manual)",
+        help_text="Formatos suportados: PNG, JPG ou WEBP.",
+        widget=forms.FileInput(attrs={"accept": "image/*", "id": "id_foto_manual", "class": "form-control-file"}),
+    )
+    foto_url = forms.URLField(
+        required=False,
+        label="Link direto da imagem (URL)",
+        help_text="Pode ser preenchido manualmente ou selecionado via busca automática.",
+        widget=forms.URLInput(attrs={"placeholder": "https://...", "id": "id_foto_url"}),
+    )
+    remover_foto = forms.BooleanField(
+        required=False,
+        label="Remover foto atual do produto",
+        help_text="Marque para apagar a foto cadastrada.",
+    )
+
     class Meta:
         model = Produto
-        fields = ("nome", "preco", "ativo")
+        fields = ("nome", "preco", "ativo", "foto", "foto_url")
         labels = {
             "nome": "Nome do produto",
             "preco": "Preço (R$)",
             "ativo": "Disponível para venda (ativo)",
         }
         widgets = {
-            "nome": forms.TextInput(attrs={"placeholder": "Ex: Suco de Laranja"}),
+            "nome": forms.TextInput(attrs={"placeholder": "Ex: Cerveja Heineken 600ml", "id": "id_nome_produto"}),
             "preco": forms.NumberInput(attrs={"step": "0.01", "min": "0.01", "placeholder": "0.00"}),
         }
+
+    def save(self, commit=True):
+        instance = super().save(commit=False)
+        remover = self.cleaned_data.get("remover_foto")
+
+        if remover:
+            if instance.foto:
+                instance.foto.delete(save=False)
+            instance.foto = None
+            instance.foto_url = None
+        elif not instance.foto and not instance.foto_url and not instance.pk:
+            # Ao cadastrar novo produto sem imagem, pesquisa automaticamente uma foto na web
+            from .image_search import buscar_primeira_imagem
+            sugestao = buscar_primeira_imagem(instance.nome)
+            if sugestao:
+                instance.foto_url = sugestao
+
+        if commit:
+            instance.save()
+        return instance
 
 
 class ItemPedidoForm(forms.ModelForm):

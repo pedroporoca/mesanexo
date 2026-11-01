@@ -8,9 +8,23 @@ class Produto(models.Model):
     nome = models.CharField(max_length=100)
     preco = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     ativo = models.BooleanField(default=True)
+    foto = models.ImageField(upload_to="produtos/", blank=True, null=True, verbose_name="Foto do produto")
+    foto_url = models.URLField(max_length=500, blank=True, null=True, verbose_name="URL da foto")
 
     def __str__(self):
         return self.nome
+
+    @property
+    def imagem_url(self):
+        """Retorna a URL da imagem (arquivo enviado manualmente ou URL pesquisada)."""
+        if self.foto:
+            try:
+                return self.foto.url
+            except Exception:
+                pass
+        if self.foto_url:
+            return self.foto_url
+        return None
 
 
 class Mesa(models.Model):
