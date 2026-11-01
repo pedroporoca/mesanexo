@@ -1,0 +1,46 @@
+{% extends 'base.html' %}
+{% block title %}Pedido #{{ pedido.pk }} · MesaNexo{% endblock %}
+{% block content %}
+<a href="{% url 'pedidos' %}">← Voltar aos pedidos</a>
+<div class="cabecalho">
+  <div><h1>Pedido #{{ pedido.pk }}</h1><p>{{ pedido.mesa }} · {{ pedido.get_status_display }}</p></div>
+  {% if pedido.fechado_em %}<p>Fechado em {{ pedido.fechado_em|date:'d/m/Y H:i' }}</p>{% endif %}
+</div>
+<div class="colunas">
+  <section class="cartao">
+    <h2>Itens</h2>
+    <ul class="linhas">
+      {% for item in itens %}<li><span>{{ item.quantidade }}× {{ item.produto.nome }}</span><strong>R$ {{ item.subtotal|floatformat:2 }}</strong></li>
+      {% empty %}<li>Nenhum item registrado.</li>{% endfor %}
+    </ul>
+    {% if perms.pedidos.add_itempedido and item_form %}
+      <h3>Adicionar item</h3>
+      <form action="{% url 'adicionar_item' pedido.pk %}" method="post">
+        {% csrf_token %}{{ item_form.as_p }}<button type="submit">Adicionar item</button>
+      </form>
+    {% endif %}
+  </section>
+  <section class="cartao">
+    <h2>Pagamento</h2>
+    <p>Total: <strong>R$ {{ total|floatformat:2 }}</strong></p>
+    <p>Pago: <strong>R$ {{ pago|floatformat:2 }}</strong></p>
+    <p>Saldo: <strong>R$ {{ saldo|floatformat:2 }}</strong></p>
+    <ul class="linhas">
+      {% for pagamento in pagamentos %}
+        <li><span>{{ pagamento.get_forma_display }} · {{ pagamento.registrado_em|date:'d/m H:i' }}</span><strong>R$ {{ pagamento.valor|floatformat:2 }}</strong></li>
+      {% empty %}<li>Nenhum pagamento registrado.</li>{% endfor %}
+    </ul>
+    {% if perms.pedidos.add_pagamento %}
+      <h3>Registrar pagamento</h3>
+      <form action="{% url 'registrar_pagamento' pedido.pk %}" method="post">
+        {% csrf_token %}{{ pagamento_form.as_p }}<button type="submit">Registrar pagamento</button>
+      </form>
+    {% endif %}
+  </section>
+</div>
+{% if perms.pedidos.fechar_pedido and pedido.status == 'ABERTO' %}
+  <form action="{% url 'fechar_pedido' pedido.pk %}" method="post" class="fechar">
+    {% csrf_token %}<button type="submit" onclick="return confirm('Fechar este pedido e liberar a mesa?')">Fechar pedido</button>
+  </form>
+{% endif %}
+{% endblock %}

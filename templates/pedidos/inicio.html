@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block content %}
+<h1>Olá, {{ user.first_name|default:user.username }}</h1>
+<p>Escolha a área em que vai trabalhar.</p>
+<div class="grade">
+  {% if perms.pedidos.view_mesa %}<a class="cartao atalho" href="{% url 'mesas' %}">Mesas</a>{% endif %}
+  {% if perms.pedidos.view_pedido %}<a class="cartao atalho" href="{% url 'pedidos' %}">Pedidos</a>{% endif %}
+  {% if perms.pedidos.view_produto %}<a class="cartao atalho" href="{% url 'produtos' %}">Produtos</a>{% endif %}
+  {% if perms.auth.view_user %}<a class="cartao atalho" href="{% url 'usuarios' %}">Usuários</a>{% endif %}
+  {% if perms.pedidos.ver_relatorios %}<a class="cartao atalho" href="{% url 'relatorio' %}">Recebimentos</a>{% endif %}
+</div>
+{% endblock %}

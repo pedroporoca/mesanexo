@@ -1,0 +1,34 @@
+{% load static %}
+<!doctype html>
+<html lang="pt-br">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>{% block title %}MesaNexo{% endblock %}</title>
+  <link rel="stylesheet" href="{% static 'pedidos/app.css' %}">
+</head>
+<body>
+  <header class="topo">
+    <a class="marca" href="{% url 'inicio' %}">MesaNexo</a>
+    {% if user.is_authenticated %}
+      <nav aria-label="Navegação principal">
+        {% if perms.pedidos.view_mesa %}<a href="{% url 'mesas' %}">Mesas</a>{% endif %}
+        {% if perms.pedidos.view_pedido %}<a href="{% url 'pedidos' %}">Pedidos</a>{% endif %}
+        {% if perms.pedidos.view_produto %}<a href="{% url 'produtos' %}">Produtos</a>{% endif %}
+        {% if perms.auth.view_user %}<a href="{% url 'usuarios' %}">Usuários</a>{% endif %}
+        {% if perms.pedidos.ver_relatorios %}<a href="{% url 'relatorio' %}">Recebimentos</a>{% endif %}
+      </nav>
+      <div class="sessao">
+        <span>{{ user.get_full_name|default:user.username }}</span>
+        <form action="{% url 'logout' %}" method="post">
+          {% csrf_token %}<button class="texto" type="submit">Sair</button>
+        </form>
+      </div>
+    {% endif %}
+  </header>
+  <main class="conteudo">
+    {% for message in messages %}<p class="aviso {{ message.tags }}" role="status">{{ message }}</p>{% endfor %}
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

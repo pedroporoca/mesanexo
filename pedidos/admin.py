@@ -71,7 +71,7 @@ class PedidoAdmin(admin.ModelAdmin):
         "valor_pago_exibido", "saldo_exibido", "criado_em","fechado_em",
     )
     readonly_fields = (
-        "total_exibido", "valor_pago_exibido", "saldo_exibido",
+        "total_exibido", "valor_pago_exibido", "saldo_exibido", "fechado_em",
     )
     inlines = (ItemPedidoInline, PagamentoInline)
 
@@ -95,7 +95,7 @@ class PedidoAdmin(admin.ModelAdmin):
         readonly_fields = super().get_readonly_fields(request, obj)
         if obj and obj.status == obj.Status.FECHADO:
             readonly_fields += (
-                "mesa", "status", "criado_em","fechado_em",
+                "mesa", "status", "criado_em",
             )
         return readonly_fields
 
@@ -103,4 +103,3 @@ class PedidoAdmin(admin.ModelAdmin):
         if obj and obj.status == obj.Status.FECHADO:
             return False
         return super().has_delete_permission(request, obj)
-

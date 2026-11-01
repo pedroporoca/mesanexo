@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block title %}Usuários · MesaNexo{% endblock %}
+{% block content %}
+<div class="cabecalho"><h1>Usuários</h1>
+  {% if perms.auth.add_user %}<a class="botao" href="{% url 'criar_usuario' %}">Novo colaborador</a>{% endif %}
+</div>
+<div class="cartao tabela"><table>
+  <thead><tr><th>Usuário</th><th>Nome</th><th>Perfil</th><th>Situação</th></tr></thead>
+  <tbody>{% for conta in usuarios %}<tr>
+    <td>{{ conta.username }}</td><td>{{ conta.get_full_name|default:'—' }}</td>
+    <td>{% for grupo in conta.groups.all %}{{ grupo.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% if conta.is_superuser %}Superusuário{% else %}Sem perfil{% endif %}{% endfor %}</td>
+    <td>{% if conta.is_active %}Ativa{% else %}Inativa{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="4">Nenhum usuário.</td></tr>{% endfor %}</tbody>
+</table></div>
+{% endblock %}

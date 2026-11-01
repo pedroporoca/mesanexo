@@ -1,0 +1,12 @@
+{% extends 'base.html' %}
+{% block title %}Recebimentos · MesaNexo{% endblock %}
+{% block content %}
+<h1>Recebimentos de {{ data|date:'d/m/Y' }}</h1>
+<p>Pagamentos registrados hoje, inclusive os de pedidos fechados anteriormente.</p>
+<div class="cartao"><h2>Total recebido: R$ {{ recebido|floatformat:2 }}</h2>
+  <ul class="linhas">
+    {% for linha in por_forma %}<li><span>{{ linha.nome }}</span><strong>R$ {{ linha.total|floatformat:2 }}</strong></li>
+    {% empty %}<li>Nenhum pagamento registrado hoje.</li>{% endfor %}
+  </ul>
+</div>
+{% endblock %}

@@ -1,0 +1,52 @@
+from django.contrib.auth.models import Group, Permission
+from django.core.management.base import BaseCommand
+
+
+PERFIS = {
+    "Administrador": {
+        "auth": {"add_user", "view_user"},
+        "pedidos": {
+            "add_produto", "change_produto", "view_produto",
+            "add_mesa", "change_mesa", "view_mesa",
+            "add_pedido", "change_pedido", "view_pedido", "fechar_pedido",
+            "add_itempedido", "change_itempedido", "view_itempedido",
+            "add_pagamento", "view_pagamento", "ver_relatorios",
+        },
+    },
+    "Atendimento": {
+        "pedidos": {
+            "view_mesa", "view_produto", "add_pedido", "view_pedido",
+            "add_itempedido", "view_itempedido",
+        },
+    },
+    "Caixa": {
+        "pedidos": {
+            "view_mesa", "view_pedido", "view_itempedido",
+            "add_pagamento", "view_pagamento", "fechar_pedido",
+        },
+    },
+}
+
+
+class Command(BaseCommand):
+    help = "Cria os três perfis do MesaNexo e sincroniza suas permissões."
+
+    def handle(self, *args, **options):
+        for nome, por_app in PERFIS.items():
+            permissoes = []
+            for app_label, codigos in por_app.items():
+                encontradas = list(Permission.objects.filter(
+                    content_type__app_label=app_label,
+                    codename__in=codigos,
+                ))
+                faltantes = codigos - {p.codename for p in encontradas}
+                if faltantes:
+                    raise ValueError(
+                        f"Permissões ausentes em {app_label}: {sorted(faltantes)}. "
+                        "Execute python manage.py migrate antes."
+                    )
+                permissoes.extend(encontradas)
+
+            grupo, _ = Group.objects.get_or_create(name=nome)
+            grupo.permissions.set(permissoes)
+            self.stdout.write(self.style.SUCCESS(f"Perfil {nome} configurado."))

@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Produtos · MesaNexo{% endblock %}
+{% block content %}
+<div class="cabecalho"><h1>Produtos</h1>
+  {% if perms.pedidos.add_produto %}<a class="botao" href="{% url 'criar_produto' %}">Novo produto</a>{% endif %}
+</div>
+<div class="cartao tabela"><table>
+  <thead><tr><th>Nome</th><th>Preço</th><th>Disponibilidade</th><th></th></tr></thead>
+  <tbody>
+  {% for produto in produtos %}<tr>
+    <td>{{ produto.nome }}</td><td>R$ {{ produto.preco|floatformat:2 }}</td>
+    <td>{% if produto.ativo %}Ativo{% else %}Inativo{% endif %}</td>
+    <td>{% if perms.pedidos.change_produto %}<a href="{% url 'editar_produto' produto.pk %}">Editar</a>{% endif %}</td>
+  </tr>{% empty %}<tr><td colspan="4">Nenhum produto cadastrado.</td></tr>{% endfor %}
+  </tbody>
+</table></div>
+{% endblock %}
