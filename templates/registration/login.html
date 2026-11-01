@@ -1,0 +1,17 @@
+{% extends 'base.html' %}
+{% block title %}Entrar · MesaNexo{% endblock %}
+{% block content %}
+<section class="cartao login">
+  <h1>Entrar no MesaNexo</h1>
+  {% if form.errors %}<p class="aviso error">Usuário ou senha inválidos.</p>{% endif %}
+  <form method="post">
+    {% csrf_token %}
+    <label for="id_username">Usuário</label>
+    {{ form.username }}
+    <label for="id_password">Senha</label>
+    {{ form.password }}
+    <input type="hidden" name="next" value="{{ next }}">
+    <button type="submit">Entrar</button>
+  </form>
+</section>
+{% endblock %}

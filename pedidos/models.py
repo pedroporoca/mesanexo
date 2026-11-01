@@ -33,6 +33,12 @@ class Pedido(models.Model):
     criado_em = models.DateTimeField(auto_now_add=True)
     fechado_em = models.DateTimeField(null=True, blank=True)
 
+    class Meta:
+        permissions = [
+            ("fechar_pedido", "Pode fechar pedidos"),
+            ("ver_relatorios", "Pode consultar relatórios"),
+        ]
+
     def save(self, *args, **kwargs):
         if self.status == self.Status.FECHADO and self.fechado_em is None:
             self.fechado_em = timezone.now()
@@ -113,6 +119,5 @@ class Pagamento(models.Model):
 
     def __str__(self):
         return f"{self.get_forma_display()} - R$ {self.valor}"
-
 
 

@@ -1,0 +1,23 @@
+{% extends 'base.html' %}
+{% block title %}Mesas · MesaNexo{% endblock %}
+{% block content %}
+<h1>Mesas</h1>
+<div class="grade">
+{% for mesa, pedido in linhas %}
+  <article class="cartao">
+    <h2>{{ mesa }}</h2>
+    {% if pedido %}
+      <p class="estado">Ocupada · Pedido #{{ pedido.pk }}</p>
+      {% if perms.pedidos.view_pedido %}<a class="botao" href="{% url 'pedido_detalhe' pedido.pk %}">Ver pedido</a>{% endif %}
+    {% else %}
+      <p class="estado">Livre</p>
+      {% if perms.pedidos.add_pedido %}
+      <form action="{% url 'abrir_pedido' mesa.pk %}" method="post">
+        {% csrf_token %}<button type="submit">Abrir pedido</button>
+      </form>
+      {% endif %}
+    {% endif %}
+  </article>
+{% empty %}<p>Nenhuma mesa cadastrada.</p>{% endfor %}
+</div>
+{% endblock %}

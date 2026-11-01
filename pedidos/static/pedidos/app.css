@@ -1,0 +1,34 @@
+:root { color-scheme: light; font-family: system-ui, sans-serif; color: #193048; background: #f5f7f9; }
+* { box-sizing: border-box; }
+body { margin: 0; }
+a { color: #135989; }
+.topo { display: flex; align-items: center; gap: 1.2rem; flex-wrap: wrap; padding: 1rem clamp(1rem,4vw,3rem); color: white; background: #142e47; }
+.topo a, .topo button { color: white; }
+.marca { font-size: 1.3rem; font-weight: 800; text-decoration: none; }
+nav { display: flex; gap: 1rem; flex-wrap: wrap; }
+nav a { text-decoration: none; }
+.sessao { display: flex; align-items: center; gap: .6rem; margin-left: auto; }
+.conteudo { max-width: 1120px; margin: auto; padding: 2rem 1rem; }
+.grade { display: grid; grid-template-columns: repeat(auto-fit,minmax(210px,1fr)); gap: 1rem; }
+.colunas { display: grid; grid-template-columns: repeat(auto-fit,minmax(300px,1fr)); gap: 1rem; }
+.cartao { background: white; border: 1px solid #e1e8ed; border-radius: 12px; padding: 1.25rem; box-shadow: 0 2px 8px #142e470a; }
+.atalho { padding: 2rem; font-size: 1.2rem; font-weight: 700; text-decoration: none; }
+.cabecalho { display: flex; justify-content: space-between; align-items: center; flex-wrap: wrap; gap: 1rem; }
+.estado { color: #596775; }
+.linhas { padding: 0; list-style: none; }
+.linhas li { display: flex; justify-content: space-between; gap: 1rem; padding: .6rem 0; border-bottom: 1px solid #e6ebef; }
+.tabela { overflow-x: auto; }
+table { width: 100%; border-collapse: collapse; text-align: left; }
+th, td { padding: .75rem; border-bottom: 1px solid #e6ebef; }
+input, select { width: 100%; padding: .7rem; margin-top: .3rem; border: 1px solid #aab7c1; border-radius: 6px; font: inherit; }
+input[type=checkbox] { width: auto; }
+button, .botao { display: inline-block; border: 0; border-radius: 7px; padding: .7rem 1rem; color: white; background: #bd6326; font: inherit; font-weight: 700; cursor: pointer; text-decoration: none; }
+.texto { border: 0; background: none; padding: .2rem; text-decoration: underline; }
+.login, .formulario { max-width: 520px; margin: 2rem auto; }
+.login label { display: block; margin: 1rem 0 .2rem; }
+.login button { margin-top: 1rem; }
+.aviso { padding: .75rem 1rem; border-radius: 6px; background: #e4eef6; }
+.aviso.error { background: #ffe7e5; }
+.aviso.success { background: #e2f2e6; }
+.fechar { margin-top: 1rem; }
+@media(max-width:650px) { .sessao { margin-left: 0; } .conteudo { padding-top: 1rem; } }

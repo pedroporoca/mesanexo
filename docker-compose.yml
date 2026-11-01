@@ -1,0 +1,43 @@
+services:
+  db:
+    image: docker.io/library/postgres:16-alpine
+    container_name: mesanexo_db
+    restart: unless-stopped
+    environment:
+      POSTGRES_DB: ${DB_NAME:-mesanexo}
+      POSTGRES_USER: ${DB_USER:-mesanexo}
+      POSTGRES_PASSWORD: ${DB_PASSWORD:-mesanexo_dev_password}
+    ports:
+      - "${DB_PORT:-5432}:5432"
+    volumes:
+      - postgres_data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U ${DB_USER:-mesanexo} -d ${DB_NAME:-mesanexo}"]
+      interval: 5s
+      timeout: 5s
+      retries: 5
+
+  web:
+    build: .
+    container_name: mesanexo_web
+    restart: unless-stopped
+    command: python manage.py runserver 0.0.0.0:8000
+    volumes:
+      - .:/app:z
+    ports:
+      - "8000:8000"
+    environment:
+      - DB_HOST=db
+      - DB_PORT=5432
+      - DB_NAME=${DB_NAME:-mesanexo}
+      - DB_USER=${DB_USER:-mesanexo}
+      - DB_PASSWORD=${DB_PASSWORD:-mesanexo_dev_password}
+      - DEBUG=${DEBUG:-True}
+      - SECRET_KEY=${SECRET_KEY:-django-insecure-dev-key-mesanexo}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0,web}
+    depends_on:
+      db:
+        condition: service_healthy
+
+volumes:
+  postgres_data:
