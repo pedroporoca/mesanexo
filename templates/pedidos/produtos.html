@@ -1,17 +1,76 @@
 {% extends 'base.html' %}
 {% block title %}Produtos · MesaNexo{% endblock %}
 {% block content %}
-<div class="cabecalho"><h1>Produtos</h1>
-  {% if perms.pedidos.add_produto %}<a class="botao" href="{% url 'criar_produto' %}">Novo produto</a>{% endif %}
+<div class="page-header">
+  <div class="header-titles">
+    <h1 class="page-title">Cardápio & Produtos</h1>
+    <p class="page-subtitle">Cadastre e gerencie itens e preços comercializados no estabelecimento.</p>
+  </div>
+  {% if perms.pedidos.add_produto %}
+    <div class="header-actions">
+      <a class="btn btn-primary" href="{% url 'criar_produto' %}">+ Novo produto</a>
+    </div>
+  {% endif %}
 </div>
-<div class="cartao tabela"><table>
-  <thead><tr><th>Nome</th><th>Preço</th><th>Disponibilidade</th><th></th></tr></thead>
-  <tbody>
-  {% for produto in produtos %}<tr>
-    <td>{{ produto.nome }}</td><td>R$ {{ produto.preco|floatformat:2 }}</td>
-    <td>{% if produto.ativo %}Ativo{% else %}Inativo{% endif %}</td>
-    <td>{% if perms.pedidos.change_produto %}<a href="{% url 'editar_produto' produto.pk %}">Editar</a>{% endif %}</td>
-  </tr>{% empty %}<tr><td colspan="4">Nenhum produto cadastrado.</td></tr>{% endfor %}
-  </tbody>
-</table></div>
+
+<div class="content-card table-section">
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>PRODUTO</th>
+          <th>PREÇO UNITÁRIO</th>
+          <th>SITUAÇÃO</th>
+          <th class="text-right">AÇÕES</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for produto in produtos %}
+          <tr class="{% if not produto.ativo %}row-inactive{% endif %}">
+            <td class="text-bold">{{ produto.nome }}</td>
+            <td><strong>R$ {{ produto.preco|floatformat:2 }}</strong></td>
+            <td>
+              {% if produto.ativo %}
+                <span class="status-pill pill-free">
+                  <span class="status-dot dot-free"></span> Ativo
+                </span>
+              {% else %}
+                <span class="status-pill pill-muted">
+                  <span class="status-dot dot-muted"></span> Inativo
+                </span>
+              {% endif %}
+            </td>
+            <td class="text-right">
+              <div class="table-actions-group">
+                {% if perms.pedidos.change_produto %}
+                  <a class="btn btn-secondary btn-sm" href="{% url 'editar_produto' produto.pk %}">Editar</a>
+                  
+                  <form action="{% url 'alternar_status_produto' produto.pk %}" method="post" class="form-inline">
+                    {% csrf_token %}
+                    {% if produto.ativo %}
+                      <button type="submit" class="btn btn-warning btn-sm" title="Suspender este item de novos pedidos">Desativar</button>
+                    {% else %}
+                      <button type="submit" class="btn btn-success btn-sm" title="Disponibilizar este item para pedidos">Ativar</button>
+                    {% endif %}
+                  </form>
+                {% endif %}
+
+                {% if perms.pedidos.delete_produto %}
+                  <form action="{% url 'excluir_produto' produto.pk %}" method="post" class="form-inline" onsubmit="return confirm('Deseja realmente excluir o produto {{ produto.nome }}?')">
+                    {% csrf_token %}
+                    <button type="submit" class="btn btn-danger-outline btn-sm">Excluir</button>
+                  </form>
+                {% endif %}
+              </div>
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="4" class="table-empty">Nenhum produto cadastrado até o momento.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}

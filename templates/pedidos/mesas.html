@@ -1,23 +1,102 @@
 {% extends 'base.html' %}
-{% block title %}Mesas · MesaNexo{% endblock %}
+{% block title %}Mapeamento de Mesas · MesaNexo{% endblock %}
 {% block content %}
-<h1>Mesas</h1>
-<div class="grade">
-{% for mesa, pedido in linhas %}
-  <article class="cartao">
-    <h2>{{ mesa }}</h2>
-    {% if pedido %}
-      <p class="estado">Ocupada · Pedido #{{ pedido.pk }}</p>
-      {% if perms.pedidos.view_pedido %}<a class="botao" href="{% url 'pedido_detalhe' pedido.pk %}">Ver pedido</a>{% endif %}
-    {% else %}
-      <p class="estado">Livre</p>
-      {% if perms.pedidos.add_pedido %}
-      <form action="{% url 'abrir_pedido' mesa.pk %}" method="post">
-        {% csrf_token %}<button type="submit">Abrir pedido</button>
-      </form>
+<div class="page-header">
+  <div class="header-titles">
+    <h1 class="page-title">Mapeamento de Mesas</h1>
+    <p class="page-subtitle">Painel geral de status das {{ total_mesas }} mesas</p>
+    
+    <div class="status-legend-inline">
+      <span class="legend-item">
+        <span class="status-dot dot-free"></span>
+        Livre ({{ total_livres }})
+      </span>
+      <span class="legend-item">
+        <span class="status-dot dot-busy"></span>
+        Ocupada ({{ total_ocupadas }})
+      </span>
+      <span class="legend-item">
+        <span class="status-dot dot-waiting"></span>
+        Aguardando Pagamento ({{ total_aguardando }})
+      </span>
+    </div>
+  </div>
+
+  {% if perms.pedidos.add_mesa %}
+    <div class="header-actions">
+      <a class="btn btn-primary" href="{% url 'criar_mesa' %}">+ Nova mesa</a>
+    </div>
+  {% endif %}
+</div>
+
+<div class="tables-grid">
+  {% for linha in linhas %}
+    <div class="table-card {% if linha.status == 'AGUARDANDO' %}table-card-waiting{% endif %}">
+      <div class="table-card-header">
+        <h2 class="table-card-title">Mesa {{ linha.mesa.numero|stringformat:"02d" }}</h2>
+        
+        {% if linha.status == 'LIVRE' %}
+          <span class="status-pill pill-free">
+            <span class="status-dot dot-free"></span> LIVRE
+          </span>
+        {% elif linha.status == 'OCUPADA' %}
+          <span class="status-pill pill-busy">
+            <span class="status-dot dot-busy"></span> OCUPADA
+          </span>
+        {% elif linha.status == 'AGUARDANDO' %}
+          <span class="status-pill pill-waiting">
+            <span class="status-dot dot-waiting"></span> AGUARDANDO PAGAMENTO
+          </span>
+        {% endif %}
+      </div>
+
+      <div class="table-card-body">
+        {% if linha.status == 'LIVRE' %}
+          <p class="table-desc">Mesa limpa e disponível</p>
+          {% if perms.pedidos.add_pedido %}
+            <form action="{% url 'abrir_pedido' linha.mesa.pk %}" method="post" class="form-start-order">
+              {% csrf_token %}
+              <button type="submit" class="btn-start-order">Iniciar atendimento</button>
+            </form>
+          {% endif %}
+
+        {% elif linha.status == 'OCUPADA' %}
+          <p class="order-code">Pedido #{{ linha.pedido.pk|stringformat:"03d" }}</p>
+          <p class="order-time">Iniciado às {{ linha.pedido.criado_em|date:"H:i" }}</p>
+          {% if perms.pedidos.view_pedido %}
+            <a href="{% url 'pedido_detalhe' linha.pedido.pk %}" class="link-order-details">Ver comanda →</a>
+          {% endif %}
+
+        {% elif linha.status == 'AGUARDANDO' %}
+          <p class="table-desc">Conta fechada em</p>
+          <p class="waiting-amount">R$ {{ linha.pedido.saldo_pendente|floatformat:2 }}</p>
+          {% if perms.pedidos.view_pedido %}
+            <a href="{% url 'pedido_detalhe' linha.pedido.pk %}" class="link-order-details link-settle">Liquidar comanda →</a>
+          {% endif %}
+        {% endif %}
+      </div>
+
+      {% if perms.pedidos.change_mesa or perms.pedidos.delete_mesa %}
+        <div class="table-card-footer">
+          {% if perms.pedidos.change_mesa %}
+            <a href="{% url 'editar_mesa' linha.mesa.pk %}" class="link-admin-action">Editar</a>
+          {% endif %}
+          {% if perms.pedidos.delete_mesa and not linha.tem_pedidos %}
+            <form action="{% url 'excluir_mesa' linha.mesa.pk %}" method="post" class="form-inline" onsubmit="return confirm('Deseja excluir a Mesa {{ linha.mesa.numero }}?')">
+              {% csrf_token %}
+              <button type="submit" class="link-admin-action link-danger">Excluir</button>
+            </form>
+          {% endif %}
+        </div>
       {% endif %}
-    {% endif %}
-  </article>
-{% empty %}<p>Nenhuma mesa cadastrada.</p>{% endfor %}
+    </div>
+  {% empty %}
+    <div class="empty-state-card">
+      <p>Nenhuma mesa cadastrada até o momento.</p>
+      {% if perms.pedidos.add_mesa %}
+        <a class="btn btn-primary" href="{% url 'criar_mesa' %}">Cadastrar Mesa 01</a>
+      {% endif %}
+    </div>
+  {% endfor %}
 </div>
 {% endblock %}

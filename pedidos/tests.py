@@ -103,3 +103,110 @@ class FluxoPorPerfilTests(TestCase):
         self.assertEqual(Group.objects.filter(
             name__in=["Administrador", "Atendimento", "Caixa"]
         ).count(), 3)
+
+    # --------------------------------------------------------------------------
+    # Testes de Gerenciamento de Mesas (RF05)
+    # --------------------------------------------------------------------------
+    def test_gerenciamento_mesas_admin(self):
+        self.entrar("Administrador")
+        # Criar mesa
+        resposta_criar = self.client.post(reverse("criar_mesa"), {"numero": 10})
+        self.assertRedirects(resposta_criar, reverse("mesas"))
+        mesa10 = Mesa.objects.get(numero=10)
+
+        # Editar mesa
+        resposta_editar = self.client.post(
+            reverse("editar_mesa", args=[mesa10.pk]), {"numero": 15}
+        )
+        self.assertRedirects(resposta_editar, reverse("mesas"))
+        mesa10.refresh_from_db()
+        self.assertEqual(mesa10.numero, 15)
+
+        # Excluir mesa sem pedidos
+        resposta_excluir = self.client.post(reverse("excluir_mesa", args=[mesa10.pk]))
+        self.assertRedirects(resposta_excluir, reverse("mesas"))
+        self.assertFalse(Mesa.objects.filter(pk=mesa10.pk).exists())
+
+        # Tentar excluir mesa que possui pedido (deve impedir)
+        resposta_impedir = self.client.post(reverse("excluir_mesa", args=[self.mesa.pk]))
+        self.assertRedirects(resposta_impedir, reverse("mesas"))
+        self.assertTrue(Mesa.objects.filter(pk=self.mesa.pk).exists())
+
+    def test_gerenciamento_mesas_sem_permissao(self):
+        self.entrar("Atendimento")
+        self.assertEqual(self.client.get(reverse("criar_mesa")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("criar_mesa"), {"numero": 20}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("editar_mesa", args=[self.mesa.pk]), {"numero": 20}).status_code, 403)
+        self.assertEqual(self.client.post(reverse("excluir_mesa", args=[self.mesa.pk])).status_code, 403)
+
+    # --------------------------------------------------------------------------
+    # Testes de Gerenciamento de Produtos (RF04)
+    # --------------------------------------------------------------------------
+    def test_gerenciamento_produtos_admin(self):
+        self.entrar("Administrador")
+        # Criar produto
+        resp_criar = self.client.post(reverse("criar_produto"), {
+            "nome": "Cerveja Artesanal", "preco": "18.50", "ativo": True,
+        })
+        self.assertRedirects(resp_criar, reverse("produtos"))
+        produto = Produto.objects.get(nome="Cerveja Artesanal")
+
+        # Alternar status para inativo
+        self.client.post(reverse("alternar_status_produto", args=[produto.pk]))
+        produto.refresh_from_db()
+        self.assertFalse(produto.ativo)
+
+        # Excluir produto sem lançamentos
+        self.client.post(reverse("excluir_produto", args=[produto.pk]))
+        self.assertFalse(Produto.objects.filter(pk=produto.pk).exists())
+
+    def test_gerenciamento_produtos_sem_permissao(self):
+        self.entrar("Caixa")
+        self.assertEqual(self.client.get(reverse("produtos")).status_code, 403)
+        self.assertEqual(self.client.post(reverse("alternar_status_produto", args=[self.produto.pk])).status_code, 403)
+
+    # --------------------------------------------------------------------------
+    # Testes de Gerenciamento de Usuários (RF03)
+    # --------------------------------------------------------------------------
+    def test_gerenciamento_usuarios_admin(self):
+        self.entrar("Administrador")
+        usuario_alvo = self.usuarios["Atendimento"]
+        grupo_caixa = Group.objects.get(name="Caixa")
+
+        # Editar dados e perfil do colaborador
+        resp_editar = self.client.post(reverse("editar_usuario", args=[usuario_alvo.pk]), {
+            "first_name": "NovoNome",
+            "last_name": "Sobrenome",
+            "email": "editado@bar.com",
+            "perfil": grupo_caixa.pk,
+            "is_active": True,
+        })
+        self.assertRedirects(resp_editar, reverse("usuarios"))
+        usuario_alvo.refresh_from_db()
+        self.assertEqual(usuario_alvo.first_name, "NovoNome")
+        self.assertTrue(usuario_alvo.groups.filter(name="Caixa").exists())
+
+        # Alternar status (desativar)
+        self.client.post(reverse("alternar_status_usuario", args=[usuario_alvo.pk]))
+        usuario_alvo.refresh_from_db()
+        self.assertFalse(usuario_alvo.is_active)
+
+        # Impedir auto-desativação do administrador logado
+        admin_user = self.usuarios["Administrador"]
+        self.client.post(reverse("alternar_status_usuario", args=[admin_user.pk]))
+        admin_user.refresh_from_db()
+        self.assertTrue(admin_user.is_active)
+
+    # --------------------------------------------------------------------------
+    # Testes das Propriedades de Totalização do Modelo Pedido (RF08)
+    # --------------------------------------------------------------------------
+    def test_totalizacao_e_saldo_pendente(self):
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        ItemPedido.objects.create(pedido=pedido, produto=self.produto, quantidade=2)
+        Pagamento.objects.create(pedido=pedido, forma="PIX", valor=Decimal("14.00"))
+
+        pedido.refresh_from_db()
+        self.assertEqual(pedido.total, Decimal("24.00"))
+        self.assertEqual(pedido.total_pago, Decimal("14.00"))
+        self.assertEqual(pedido.valor_pago, Decimal("14.00"))
+        self.assertEqual(pedido.saldo_pendente, Decimal("10.00"))

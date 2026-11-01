@@ -1,12 +1,114 @@
 {% extends 'base.html' %}
-{% block title %}Recebimentos · MesaNexo{% endblock %}
+{% block title %}Caixa do Dia · MesaNexo{% endblock %}
 {% block content %}
-<h1>Recebimentos de {{ data|date:'d/m/Y' }}</h1>
-<p>Pagamentos registrados hoje, inclusive os de pedidos fechados anteriormente.</p>
-<div class="cartao"><h2>Total recebido: R$ {{ recebido|floatformat:2 }}</h2>
-  <ul class="linhas">
-    {% for linha in por_forma %}<li><span>{{ linha.nome }}</span><strong>R$ {{ linha.total|floatformat:2 }}</strong></li>
-    {% empty %}<li>Nenhum pagamento registrado hoje.</li>{% endfor %}
-  </ul>
+<div class="page-header">
+  <div class="header-titles">
+    <h1 class="page-title">Caixa do Dia</h1>
+    <p class="page-subtitle">{{ data_extenso }}</p>
+  </div>
+
+  <div class="header-actions">
+    <span class="date-badge">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="badge-icon">
+        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+        <line x1="16" y1="2" x2="16" y2="6"/>
+        <line x1="8" y1="2" x2="8" y2="6"/>
+        <line x1="3" y1="10" x2="21" y2="10"/>
+      </svg>
+      Hoje ({{ data|date:"d M" }})
+    </span>
+  </div>
+</div>
+
+<!-- 5 CARDS DE MÉTRICAS (KPIS) -->
+<div class="kpi-grid">
+  <!-- Card 1: Faturamento Total -->
+  <div class="kpi-card kpi-card-highlight">
+    <span class="kpi-label kpi-label-green">FATURAMENTO TOTAL</span>
+    <h2 class="kpi-number kpi-number-green">R$ {{ recebido|floatformat:2 }}</h2>
+    <span class="kpi-caption kpi-caption-green">Total acumulado hoje</span>
+  </div>
+
+  <!-- Card 2: Dinheiro -->
+  <div class="kpi-card">
+    <span class="kpi-label">DINHEIRO</span>
+    <h2 class="kpi-number">R$ {{ totais.DINHEIRO|floatformat:2 }}</h2>
+    <span class="kpi-caption">Caixa em espécie</span>
+  </div>
+
+  <!-- Card 3: Pix -->
+  <div class="kpi-card">
+    <span class="kpi-label">PIX</span>
+    <h2 class="kpi-number">R$ {{ totais.PIX|floatformat:2 }}</h2>
+    <span class="kpi-caption">Transferências instantâneas</span>
+  </div>
+
+  <!-- Card 4: Cartão Débito -->
+  <div class="kpi-card">
+    <span class="kpi-label">CARTÃO DÉBITO</span>
+    <h2 class="kpi-number">R$ {{ totais.DEBITO|floatformat:2 }}</h2>
+    <span class="kpi-caption">Liquidação imediata</span>
+  </div>
+
+  <!-- Card 5: Cartão Crédito -->
+  <div class="kpi-card">
+    <span class="kpi-label">CARTÃO CRÉDITO</span>
+    <h2 class="kpi-number">R$ {{ totais.CREDITO|floatformat:2 }}</h2>
+    <span class="kpi-caption">Previsão em 30 dias</span>
+  </div>
+</div>
+
+<!-- TABELA DIÁRIO DE VENDAS E ENTRADAS -->
+<div class="content-card table-section">
+  <div class="section-header">
+    <h2 class="section-title">Diário de Vendas e Entradas</h2>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>HORÁRIO</th>
+          <th>PEDIDO</th>
+          <th>MESA</th>
+          <th>FORMA DE PAGAMENTO</th>
+          <th>STATUS</th>
+          <th class="text-right">VALOR</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for p in pagamentos %}
+          <tr>
+            <td class="text-muted">{{ p.registrado_em|date:"H:i" }}</td>
+            <td>
+              <a href="{% url 'pedido_detalhe' p.pedido.pk %}" class="table-code-link">
+                #{{ p.pedido.pk|stringformat:"03d" }}
+              </a>
+            </td>
+            <td>Mesa {{ p.pedido.mesa.numero|stringformat:"02d" }}</td>
+            <td>{{ p.get_forma_display }}</td>
+            <td>
+              <span class="badge-status-paid">Pago</span>
+            </td>
+            <td class="text-right text-bold">
+              R$ {{ p.valor|floatformat:2 }}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="table-empty">Nenhum pagamento registrado no dia de hoje.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+      {% if pagamentos %}
+        <tfoot>
+          <tr>
+            <td colspan="5" class="total-row-label">Total Consolidado do Período</td>
+            <td class="text-right total-row-value">R$ {{ recebido|floatformat:2 }}</td>
+          </tr>
+        </tfoot>
+      {% endif %}
+    </table>
+  </div>
 </div>
 {% endblock %}

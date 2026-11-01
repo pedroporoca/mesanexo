@@ -1,15 +1,91 @@
 {% extends 'base.html' %}
 {% block title %}Usuários · MesaNexo{% endblock %}
 {% block content %}
-<div class="cabecalho"><h1>Usuários</h1>
-  {% if perms.auth.add_user %}<a class="botao" href="{% url 'criar_usuario' %}">Novo colaborador</a>{% endif %}
+<div class="page-header">
+  <div class="header-titles">
+    <h1 class="page-title">Colaboradores & Acessos</h1>
+    <p class="page-subtitle">Gerencie as contas individuais dos funcionários e seus perfis de permissão.</p>
+  </div>
+  {% if perms.auth.add_user %}
+    <div class="header-actions">
+      <a class="btn btn-primary" href="{% url 'criar_usuario' %}">+ Novo colaborador</a>
+    </div>
+  {% endif %}
 </div>
-<div class="cartao tabela"><table>
-  <thead><tr><th>Usuário</th><th>Nome</th><th>Perfil</th><th>Situação</th></tr></thead>
-  <tbody>{% for conta in usuarios %}<tr>
-    <td>{{ conta.username }}</td><td>{{ conta.get_full_name|default:'—' }}</td>
-    <td>{% for grupo in conta.groups.all %}{{ grupo.name }}{% if not forloop.last %}, {% endif %}{% empty %}{% if conta.is_superuser %}Superusuário{% else %}Sem perfil{% endif %}{% endfor %}</td>
-    <td>{% if conta.is_active %}Ativa{% else %}Inativa{% endif %}</td>
-  </tr>{% empty %}<tr><td colspan="4">Nenhum usuário.</td></tr>{% endfor %}</tbody>
-</table></div>
+
+<div class="content-card table-section">
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>USUÁRIO</th>
+          <th>NOME COMPLETO</th>
+          <th>E-MAIL</th>
+          <th>PERFIL DE ACESSO</th>
+          <th>SITUAÇÃO</th>
+          <th class="text-right">AÇÕES</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for conta in usuarios %}
+          <tr class="{% if not conta.is_active %}row-inactive{% endif %}">
+            <td class="text-bold">
+              {{ conta.username }}
+              {% if conta == request.user %}
+                <span class="user-you-tag">(Você)</span>
+              {% endif %}
+            </td>
+            <td>{{ conta.get_full_name|default:'—' }}</td>
+            <td class="text-muted">{{ conta.email|default:'—' }}</td>
+            <td>
+              {% for grupo in conta.groups.all %}
+                <span class="role-pill role-{{ grupo.name|lower }}">{{ grupo.name }}</span>
+              {% empty %}
+                {% if conta.is_superuser %}
+                  <span class="role-pill role-admin">Superusuário</span>
+                {% else %}
+                  <span class="status-pill pill-muted">Sem perfil</span>
+                {% endif %}
+              {% endfor %}
+            </td>
+            <td>
+              {% if conta.is_active %}
+                <span class="status-pill pill-free">
+                  <span class="status-dot dot-free"></span> Ativa
+                </span>
+              {% else %}
+                <span class="status-pill pill-muted">
+                  <span class="status-dot dot-muted"></span> Inativa
+                </span>
+              {% endif %}
+            </td>
+            <td class="text-right">
+              {% if perms.auth.change_user %}
+                <div class="table-actions-group">
+                  <a class="btn btn-secondary btn-sm" href="{% url 'editar_usuario' conta.pk %}">Editar</a>
+                  <a class="btn btn-secondary btn-sm" href="{% url 'redefinir_senha_usuario' conta.pk %}">Senha</a>
+
+                  {% if conta != request.user %}
+                    <form action="{% url 'alternar_status_usuario' conta.pk %}" method="post" class="form-inline">
+                      {% csrf_token %}
+                      {% if conta.is_active %}
+                        <button type="submit" class="btn btn-warning btn-sm" onclick="return confirm('Deseja desativar a conta de {{ conta.username }}?')">Desativar</button>
+                      {% else %}
+                        <button type="submit" class="btn btn-success btn-sm">Ativar</button>
+                      {% endif %}
+                    </form>
+                  {% endif %}
+                </div>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="6" class="table-empty">Nenhum colaborador cadastrado.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
 {% endblock %}
