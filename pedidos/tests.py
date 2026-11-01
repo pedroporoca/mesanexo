@@ -243,6 +243,24 @@ class ApiProdutoImagemTests(TestCase):
         self.assertEqual(data["termo"], "caipirinha")
         self.assertGreater(len(data["resultados"]), 0)
 
+    def test_otimizacao_consulta_gastronomica_e_filtro_anti_ruido(self):
+        from pedidos.image_search import _item_valido, otimizar_consulta_gastronomica
+
+        # Verifica contextualização gastronômica
+        self.assertIn("cerveja", otimizar_consulta_gastronomica("Brahma"))
+        self.assertIn("drink", otimizar_consulta_gastronomica("Caipirinha"))
+        self.assertIn("porção", otimizar_consulta_gastronomica("Torresmo"))
+        self.assertIn("garrafa", otimizar_consulta_gastronomica("Água Mineral"))
+
+        # Verifica filtro anti-ruído (rejeita galinhas, templates, canva e vetores)
+        self.assertFalse(_item_valido("Galinha Brahma gigante no pasto", "https://site.com/img.jpg"))
+        self.assertFalse(_item_valido("Template de cardápio para restaurante", "https://site.com/img.jpg"))
+        self.assertFalse(_item_valido("Vetor cerveja copo desenho", "https://site.com/img.jpg"))
+        self.assertFalse(_item_valido("Foto cerveja gelada", "https://canva.com/design/123"))
+
+        # Aceita fotos comerciais e de produtos
+        self.assertTrue(_item_valido("Cerveja Brahma Chopp Lata 350ml", "https://site.com/foto.jpg"))
+
     def test_api_criar_produto_com_busca_automatica(self):
         self.client.force_login(self.admin)
         url = reverse("api-produto-list")

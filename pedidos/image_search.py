@@ -1,17 +1,19 @@
 """
-Módulo de busca automática de imagens para produtos do bar/restaurante.
-Utiliza a API pública do Wikimedia Commons (sem necessidade de chave de API)
-com suporte a thumbnails otimizados e fallback resiliente.
+Módulo especializado de busca de imagens para o setor de bares e restaurantes.
+Utiliza motor de busca com enriquecimento semântico gastronômico (focado em bebidas,
+cervejas, drinks, porções e pratos comerciais), com múltiplos fallbacks resilientes.
 """
 
+import html
 import json
 import logging
+import re
 import urllib.parse
 import urllib.request
 
 logger = logging.getLogger(__name__)
 
-# Imagens de fallback de alta qualidade com licença livre para itens comuns de bar/restaurante
+# Acervo curado de alta resolução para fallback de emergência caso haja falta de conexão
 FALLBACK_IMAGENS = {
     "cerveja": "https://images.unsplash.com/photo-1608270191961-a08083c27e85?auto=format&fit=crop&w=400&q=80",
     "chope": "https://images.unsplash.com/photo-1535958636474-b021ee887b13?auto=format&fit=crop&w=400&q=80",
@@ -30,21 +32,162 @@ FALLBACK_IMAGENS = {
 }
 
 
-def buscar_imagens(query: str, limite: int = 6) -> list[dict]:
-    """
-    Pesquisa imagens no Wikimedia Commons com base no termo informado.
-    Retorna uma lista de dicionários contendo url, thumb e title.
-    """
-    termo = (query or "").strip()
-    if not termo:
-        return []
+# Palavras e domínios irrelevantes que devem ser estritamente descartados
+PALAVRAS_IGNORADAS = [
+    "canva", "vetor", "vector", "desenho", "artesanato", "clipart", "modelo de",
+    "template", "silhouette", "silhueta", "coloring", "fantasia", "vestido", "roupa",
+    "tatuagem", "tattoo", "adesivo", "quadro decorativo", "placa decorativa",
+    "galinha", "frango vivo", "ave brahma", "estátua", "templo hindu", "deus brahma",
+    "cardápio de", "cardapio de", "modelo cardápio", "fichas", "logo vetor",
+]
 
+DOMINIOS_IGNORADOS = [
+    "canva.com", "elo7.com.br", "freepik.com", "shutterstock.com", "depositphotos.com",
+]
+
+
+def otimizar_consulta_gastronomica(termo: str) -> str:
+    """
+    Contextualiza o termo pesquisado com termos culinários e comerciais precisos,
+    evitando homônimos irrelevantes (galinhas Brahma, divindades, pinturas, templates).
+    """
+    t = termo.strip().lower()
+
+    # Cervejas e Chopes
+    cervejas = [
+        "heineken", "brahma", "skol", "antarctica", "amstel", "stella",
+        "corona", "budweiser", "eisenbahn", "spaten", "original", "colorado",
+        "becks", "beck's", "bohemia", "imperio", "império", "devassa",
+        "chopp", "chope", "cerveja", "pilsen", "lager", "ipa", "malzbier", "weiss",
+    ]
+    if any(c in t for c in cervejas):
+        return f"{termo.strip()} cerveja garrafa lata"
+
+    # Destilados e doses
+    destilados = [
+        "vodka", "whisky", "whiskey", "gin", "rum", "tequila", "cachaça", "cachaca",
+        "campari", "aperol", "licor", "conhaque", "sake", "sakê", "smirnoff", "absolut",
+        "tanqueray", "red label", "black label", "jack daniels", "white horse",
+        "51", "pitu", "pitú", "velho barreiro", "ypioca", "ypióca", "dose",
+    ]
+    if any(d in t for d in destilados):
+        return f"{termo.strip()} garrafa dose bebida"
+
+    # Drinks e coquetéis preparados
+    drinks = [
+        "caipirinha", "caipiroska", "mojito", "margarita", "aperol spritz",
+        "pina colada", "piña colada", "cuba libre", "moscow mule", "martini",
+        "coquetel", "batida", "drink",
+    ]
+    if any(dr in t for dr in drinks):
+        return f"{termo.strip()} drink coquetel copo limão"
+
+    # Vinhos e Espumantes
+    vinhos = [
+        "vinho", "espumante", "champagne", "prosecco", "sauvignon", "cabernet",
+        "malbec", "merlot", "tinto", "branco", "rosé", "rose",
+    ]
+    if any(v in t for v in vinhos):
+        return f"{termo.strip()} garrafa taça vinho"
+
+    # Refrigerantes, Sucos e Não Alcoólicos
+    nao_alcoolicos = [
+        "coca-cola", "coca cola", "coca", "guaraná", "guarana", "pepsi", "fanta",
+        "sprite", "schweppes", "soda", "tonica", "tônica", "h2oh", "refrigerante",
+        "suco", "agua", "água", "mineral", "red bull", "monster", "energetico",
+        "energético", "ice tea", "chá", "cha", "café", "cafe", "espresso",
+    ]
+    if any(na in t for na in nao_alcoolicos):
+        return f"{termo.strip()} garrafa lata bebida"
+
+    # Porções, Petiscos, Pratos e Lanches
+    comidas = [
+        "batata", "frita", "pastel", "coxinha", "mandioca", "macaxeira", "aipim",
+        "frango", "calabresa", "torresmo", "picanha", "carne", "isca", "peixe",
+        "camarão", "camarao", "petisco", "queijo", "provolone", "polenta", "kibe",
+        "quibe", "tábua", "tabua", "frios", "espetinho", "espeto", "churrasco",
+        "hamburguer", "burger", "sanduiche", "sanduíche", "lanche", "nachos",
+        "bolinho", "tira-gosto", "salgado", "cebola", "aneis", "anéis",
+    ]
+    if any(co in t for co in comidas):
+        return f"{termo.strip()} porção petisco comida foto"
+
+    return f"{termo.strip()} foto comida bebida bar"
+
+
+def _item_valido(titulo: str, url: str) -> bool:
+    """Verifica se o resultado não contém ruídos, vetores, templates ou animais."""
+    t_lower = titulo.lower()
+    u_lower = url.lower()
+    if any(ign in t_lower for ign in PALAVRAS_IGNORADAS):
+        return False
+    if any(dom in u_lower for dom in DOMINIOS_IGNORADOS):
+        return False
+    return True
+
+
+def buscar_imagens_web(termo: str, limite: int = 6) -> list[dict]:
+    """
+    Pesquisa imagens reais de produtos e pratos na Web usando contextualização gastronômica
+    e filtros rigorosos de qualidade. Retorna lista com thumbnails e URLs de alta qualidade.
+    """
+    query_otimizada = otimizar_consulta_gastronomica(termo)
+    url = "https://www.bing.com/images/search?q=" + urllib.parse.quote(query_otimizada) + "&FORM=HDRSC2"
+    req = urllib.request.Request(
+        url,
+        headers={
+            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+            "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8",
+        },
+    )
+
+    resultados = []
+    try:
+        with urllib.request.urlopen(req, timeout=5) as response:
+            content = response.read().decode("utf-8", errors="ignore")
+
+        # Extrai blocos de metadados das imagens
+        blocos = re.findall(r'm=\"({[^\"]+})\"', content)
+        for bloco in blocos:
+            try:
+                dados = json.loads(html.unescape(bloco))
+                thumb = dados.get("turl")
+                full_url = dados.get("murl")
+                # Limpa caracteres de formatação e highlights
+                raw_title = dados.get("t") or dados.get("desc") or termo
+                titulo = raw_title.replace("\ue000", "").replace("\ue001", "").strip()
+
+                if thumb and full_url and full_url.startswith("http"):
+                    if _item_valido(titulo, full_url):
+                        resultados.append({
+                            "title": titulo[:75],
+                            "thumb": thumb,
+                            "url": full_url,
+                            "fonte": "Busca Comercial Web",
+                        })
+
+                if len(resultados) >= limite:
+                    break
+            except Exception:
+                continue
+
+    except Exception as exc:
+        logger.warning("Falha na busca web para '%s': %s", termo, exc)
+
+    return resultados
+
+
+def buscar_imagens_wikimedia(termo: str, limite: int = 6) -> list[dict]:
+    """
+    Mecanismo secundário via Wikimedia Commons (aplica filtro de imagens reais).
+    """
+    query = f"{termo} food drink beverage"
     params = {
         "action": "query",
         "generator": "search",
         "gsrnamespace": 6,
-        "gsrsearch": termo,
-        "gsrlimit": min(limite * 2, 12),
+        "gsrsearch": query,
+        "gsrlimit": min(limite * 2, 10),
         "prop": "imageinfo",
         "iiprop": "url",
         "iiurlwidth": 400,
@@ -58,49 +201,62 @@ def buscar_imagens(query: str, limite: int = 6) -> list[dict]:
     )
 
     resultados = []
-    extensoes_permitidas = (".jpg", ".jpeg", ".png", ".webp")
+    extensoes = (".jpg", ".jpeg", ".png", ".webp")
 
     try:
         with urllib.request.urlopen(req, timeout=4) as response:
             data = json.loads(response.read().decode("utf-8"))
             pages = data.get("query", {}).get("pages", {})
 
-            # Ordena por índice de relevância retornado pelo search
-            paginas_ordenadas = sorted(
-                pages.values(),
-                key=lambda p: p.get("index", 999),
-            )
-
-            for pagina in paginas_ordenadas:
+            for pagina in pages.values():
                 titulo = pagina.get("title", "")
-                if not any(titulo.lower().endswith(ext) for ext in extensoes_permitidas):
+                if not any(titulo.lower().endswith(ext) for ext in extensoes):
                     continue
 
                 infos = pagina.get("imageinfo", [])
                 if not infos:
                     continue
 
-                info = infos[0]
-                thumb = info.get("thumburl") or info.get("url")
-                full_url = info.get("url") or thumb
+                thumb = infos[0].get("thumburl") or infos[0].get("url")
+                full_url = infos[0].get("url") or thumb
 
                 if thumb:
-                    # Limpa prefixo 'File:' do título
                     titulo_limpo = titulo.replace("File:", "").replace(".jpg", "").replace(".png", "")
-                    resultados.append({
-                        "title": titulo_limpo,
-                        "thumb": thumb,
-                        "url": full_url,
-                        "fonte": "Wikimedia Commons",
-                    })
+                    if _item_valido(titulo_limpo, full_url):
+                        resultados.append({
+                            "title": titulo_limpo[:75],
+                            "thumb": thumb,
+                            "url": full_url,
+                            "fonte": "Wikimedia Commons",
+                        })
 
                 if len(resultados) >= limite:
                     break
 
     except Exception as exc:
-        logger.warning("Falha na consulta à API do Wikimedia Commons para '%s': %s", termo, exc)
+        logger.warning("Falha no fallback do Wikimedia Commons: %s", exc)
 
-    # Se a busca não retornar nada ou estiver offline, aplica fallback inteligente
+    return resultados
+
+
+def buscar_imagens(query: str, limite: int = 6) -> list[dict]:
+    """
+    Função principal de pesquisa de imagens.
+    Tenta o motor comercial contextualizado; caso vazio, aciona o Wikimedia Commons;
+    caso sem conexão, aciona o acervo gastronômico curado.
+    """
+    termo = (query or "").strip()
+    if not termo:
+        return []
+
+    # 1. Tenta motor gastronômico de alta precisão
+    resultados = buscar_imagens_web(termo, limite=limite)
+
+    # 2. Se não retornou nada, tenta Wikimedia com filtro
+    if not resultados:
+        resultados = buscar_imagens_wikimedia(termo, limite=limite)
+
+    # 3. Se ainda vazio (ex: offline), aplica acervo curado
     if not resultados:
         fallback_url = obter_fallback_por_termo(termo)
         if fallback_url:
@@ -115,10 +271,7 @@ def buscar_imagens(query: str, limite: int = 6) -> list[dict]:
 
 
 def buscar_primeira_imagem(query: str) -> str | None:
-    """
-    Retorna a URL da imagem mais relevante para o termo especificado,
-    ou None se nenhuma for encontrada.
-    """
+    """Retorna a URL da foto mais relevante para o produto."""
     itens = buscar_imagens(query, limite=1)
     if itens:
         return itens[0].get("thumb") or itens[0].get("url")
@@ -126,7 +279,7 @@ def buscar_primeira_imagem(query: str) -> str | None:
 
 
 def obter_fallback_por_termo(termo: str) -> str:
-    """Retorna uma imagem adequada pelo nome do produto."""
+    """Mapeia palavras-chave para fotos gastronômicas de alta definição."""
     termo_lower = termo.lower()
     for chave, url in FALLBACK_IMAGENS.items():
         if chave in termo_lower:
