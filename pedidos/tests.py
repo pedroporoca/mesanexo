@@ -7,6 +7,7 @@ from django.core.files.uploadedfile import SimpleUploadedFile
 from django.core.management import call_command
 from django.test import TestCase
 from django.urls import reverse
+from django.utils import timezone
 
 from .models import ItemPedido, Mesa, Pagamento, Pedido, Produto
 
@@ -114,15 +115,15 @@ class FluxoPorPerfilTests(TestCase):
         # Criar mesa
         resposta_criar = self.client.post(reverse("criar_mesa"), {"numero": 10})
         self.assertRedirects(resposta_criar, reverse("mesas"))
-        mesa10 = Mesa.objects.get(numero=10)
+        mesa10 = Mesa.objects.get(numero="10")
 
         # Editar mesa
         resposta_editar = self.client.post(
-            reverse("editar_mesa", args=[mesa10.pk]), {"numero": 15}
+            reverse("editar_mesa", args=[mesa10.pk]), {"numero": "15"}
         )
         self.assertRedirects(resposta_editar, reverse("mesas"))
         mesa10.refresh_from_db()
-        self.assertEqual(mesa10.numero, 15)
+        self.assertEqual(mesa10.numero, "15")
 
         # Excluir mesa sem pedidos
         resposta_excluir = self.client.post(reverse("excluir_mesa", args=[mesa10.pk]))
@@ -320,4 +321,186 @@ class ApiProdutoImagemTests(TestCase):
         self.client.force_login(self.atendente)
         resp = self.client.post(url_alterar, {"foto_url": "https://exemplo.com/foto.jpg"}, content_type="application/json")
         self.assertEqual(resp.status_code, 403)
+
+
+class FuncionalidadesAvancadasMVPTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("configurar_perfis", stdout=StringIO())
+        cls.admin = User.objects.create_user(username="admin_mvp", password="SenhaForte#123")
+        cls.admin.groups.add(Group.objects.get(name="Administrador"))
+
+        cls.atendente = User.objects.create_user(username="garcom_mvp", password="SenhaForte#123")
+        cls.atendente.groups.add(Group.objects.get(name="Atendimento"))
+
+        cls.mesa = Mesa.objects.create(numero="Balcão VIP")
+        cls.produto_batata = Produto.objects.create(
+            nome="Porção de Batata",
+            preco=Decimal("25.00"),
+            estoque=10,
+            controlar_estoque=True,
+        )
+        cls.produto_caldinho = Produto.objects.create(
+            nome="Caldinho de Feijão",
+            preco=Decimal("12.00"),
+            estoque=15,
+            controlar_estoque=True,
+        )
+
+    def test_mesa_com_nome_personalizado(self):
+        self.client.force_login(self.admin)
+        resp = self.client.post(reverse("criar_mesa"), {"numero": "Deck Varanda 04"})
+        self.assertRedirects(resp, reverse("mesas"))
+        mesa = Mesa.objects.get(numero="Deck Varanda 04")
+        self.assertEqual(mesa.nome_exibicao, "Deck Varanda 04")
+
+        # Teste com número simples
+        mesa_num = Mesa.objects.create(numero="7")
+        self.assertEqual(mesa_num.nome_exibicao, "Mesa 07")
+
+    def test_controle_estoque_ao_adicionar_alterar_e_remover(self):
+        self.client.force_login(self.atendente)
+        pedido = Pedido.objects.create(mesa=self.mesa)
+
+        # 1. Adicionar item ao pedido -> baixa no estoque
+        url_add = reverse("adicionar_item", args=[pedido.pk])
+        resp_add = self.client.post(url_add, {
+            "produto": self.produto_batata.pk,
+            "quantidade": 3,
+        })
+        self.assertRedirects(resp_add, reverse("pedido_detalhe", args=[pedido.pk]))
+        self.produto_batata.refresh_from_db()
+        self.assertEqual(self.produto_batata.estoque, 7)  # 10 - 3 = 7
+
+        item = pedido.itens.get(produto=self.produto_batata)
+        self.assertEqual(item.quantidade, 3)
+
+        # 2. Alterar quantidade (+2) -> mais baixa no estoque
+        url_qtd = reverse("alterar_quantidade_item", args=[pedido.pk, item.pk])
+        resp_qtd = self.client.post(url_qtd, {"delta": 2})
+        self.assertRedirects(resp_qtd, reverse("pedido_detalhe", args=[pedido.pk]))
+        self.produto_batata.refresh_from_db()
+        self.assertEqual(self.produto_batata.estoque, 5)  # 7 - 2 = 5
+        item.refresh_from_db()
+        self.assertEqual(item.quantidade, 5)
+
+        # 3. Alterar quantidade (-1) -> devolve 1 ao estoque
+        self.client.post(url_qtd, {"delta": -1})
+        self.produto_batata.refresh_from_db()
+        self.assertEqual(self.produto_batata.estoque, 6)  # 5 + 1 = 6
+        item.refresh_from_db()
+        self.assertEqual(item.quantidade, 4)
+
+        # 4. Remover item -> estorna integralmente ao estoque
+        url_del = reverse("remover_item", args=[pedido.pk, item.pk])
+        resp_del = self.client.post(url_del)
+        self.assertRedirects(resp_del, reverse("pedido_detalhe", args=[pedido.pk]))
+        self.produto_batata.refresh_from_db()
+        self.assertEqual(self.produto_batata.estoque, 10)  # De volta aos 10 originais!
+        self.assertFalse(pedido.itens.filter(pk=item.pk).exists())
+
+        # 5. Tentar pedir mais que o estoque disponível (deve barrar)
+        resp_insuf = self.client.post(url_add, {
+            "produto": self.produto_batata.pk,
+            "quantidade": 20,
+        })
+        self.assertRedirects(resp_insuf, reverse("pedido_detalhe", args=[pedido.pk]))
+        self.produto_batata.refresh_from_db()
+        self.assertEqual(self.produto_batata.estoque, 10)  # Estoque preservado
+        self.assertFalse(pedido.itens.exists())
+
+    def test_comanda_cozinha_impressao_fracionada_conforme_itens_saem(self):
+        self.client.force_login(self.atendente)
+        pedido = Pedido.objects.create(mesa=self.mesa)
+
+        # Adiciona primeiro item (Batata)
+        self.client.post(reverse("adicionar_item", args=[pedido.pk]), {
+            "produto": self.produto_batata.pk, "quantidade": 1,
+        })
+        item_batata = pedido.itens.get(produto=self.produto_batata)
+        self.assertFalse(item_batata.impresso)
+
+        # 1. Imprime comanda para a cozinha -> deve conter a batata e marcá-la como impressa
+        url_cozinha = reverse("imprimir_cozinha", args=[pedido.pk])
+        resp1 = self.client.get(url_cozinha)
+        self.assertEqual(resp1.status_code, 200)
+        self.assertContains(resp1, "Porção de Batata")
+        item_batata.refresh_from_db()
+        self.assertTrue(item_batata.impresso)
+
+        # 2. Depois de um tempo, o cliente pede um Caldinho de Feijão
+        self.client.post(reverse("adicionar_item", args=[pedido.pk]), {
+            "produto": self.produto_caldinho.pk, "quantidade": 2,
+        })
+        item_caldinho = pedido.itens.get(produto=self.produto_caldinho)
+        self.assertFalse(item_caldinho.impresso)
+
+        # 3. Nova impressão da comanda -> SÓ deve conter o Caldinho (a Batata já foi produzida!)
+        resp2 = self.client.get(url_cozinha)
+        self.assertEqual(resp2.status_code, 200)
+        self.assertContains(resp2, "Caldinho de Feijão")
+        self.assertNotContains(resp2, "Porção de Batata")  # Não repete a batata!
+        item_caldinho.refresh_from_db()
+        self.assertTrue(item_caldinho.impresso)
+
+        # 4. Reimpressão de todos os itens com ?todos=1
+        resp3 = self.client.get(url_cozinha, {"todos": "1"})
+        self.assertContains(resp3, "Porção de Batata")
+        self.assertContains(resp3, "Caldinho de Feijão")
+        self.assertContains(resp3, "SEGUNDA VIA")
+
+    def test_impressao_conta_cliente(self):
+        self.client.force_login(self.atendente)
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        ItemPedido.objects.create(pedido=pedido, produto=self.produto_batata, quantidade=2)
+        Pagamento.objects.create(pedido=pedido, forma="PIX", valor=Decimal("20.00"))
+
+        url_conta = reverse("imprimir_conta", args=[pedido.pk])
+        resp = self.client.get(url_conta)
+        self.assertEqual(resp.status_code, 200)
+        self.assertContains(resp, "Conferência de Mesa")
+        self.assertContains(resp, "Balcão VIP")
+        self.assertContains(resp, "Porção de Batata")
+        self.assertContains(resp, "R$ 30,00")  # Saldo pendente: 50 - 20 = 30
+
+    def test_painel_visao_geral_kpis(self):
+        # Admin visualiza KPIs completos incluindo faturamento e pagamentos pendentes
+        self.client.force_login(self.admin)
+        resp_admin = self.client.get(reverse("inicio"))
+        self.assertEqual(resp_admin.status_code, 200)
+        self.assertTrue(resp_admin.context["is_admin"])
+        self.assertIn("qtd_mesas_ocupadas", resp_admin.context)
+        self.assertIn("qtd_pedidos_abertos", resp_admin.context)
+        self.assertIn("faturamento_hoje", resp_admin.context)
+        self.assertIn("total_pagamento_pendente", resp_admin.context)
+
+        # Atendente não vê faturamento administrativo
+        self.client.force_login(self.atendente)
+        resp_atendente = self.client.get(reverse("inicio"))
+        self.assertEqual(resp_atendente.status_code, 200)
+        self.assertFalse(resp_atendente.context["is_admin"])
+
+    def test_filtro_por_data_no_relatorio(self):
+        self.client.force_login(self.admin)
+        hoje = timezone.localdate()
+        ontem = hoje - timezone.timedelta(days=1)
+
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        # Pagamento de ontem
+        pag_ontem = Pagamento.objects.create(pedido=pedido, forma="DINHEIRO", valor=Decimal("50.00"))
+        Pagamento.objects.filter(pk=pag_ontem.pk).update(registrado_em=timezone.now() - timezone.timedelta(days=1))
+
+        # Pagamento de hoje
+        Pagamento.objects.create(pedido=pedido, forma="PIX", valor=Decimal("75.00"))
+
+        # Consulta hoje
+        resp_hoje = self.client.get(reverse("relatorio"))
+        self.assertEqual(resp_hoje.status_code, 200)
+        self.assertEqual(resp_hoje.context["recebido"], Decimal("75.00"))
+
+        # Consulta ontem via parâmetro de data
+        resp_ontem = self.client.get(reverse("relatorio"), {"data": ontem.strftime("%Y-%m-%d")})
+        self.assertEqual(resp_ontem.status_code, 200)
+        self.assertEqual(resp_ontem.context["recebido"], Decimal("50.00"))
+
 

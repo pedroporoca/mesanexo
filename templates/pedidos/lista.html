@@ -32,7 +32,7 @@
                 #{{ pedido.pk|stringformat:"03d" }}
               </a>
             </td>
-            <td class="text-bold">Mesa {{ pedido.mesa.numero|stringformat:"02d" }}</td>
+            <td class="text-bold">{{ pedido.mesa.nome_exibicao }}</td>
             <td>
               {% if pedido.status == 'FECHADO' %}
                 <span class="badge-status-paid">Fechado</span>

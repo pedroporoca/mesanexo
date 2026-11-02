@@ -8,6 +8,8 @@ class Produto(models.Model):
     nome = models.CharField(max_length=100)
     preco = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     ativo = models.BooleanField(default=True)
+    estoque = models.IntegerField(default=100, verbose_name="Quantidade em estoque")
+    controlar_estoque = models.BooleanField(default=True, verbose_name="Controlar estoque")
     foto = models.ImageField(upload_to="produtos/", blank=True, null=True, verbose_name="Foto do produto")
     foto_url = models.URLField(max_length=500, blank=True, null=True, verbose_name="URL da foto")
 
@@ -28,10 +30,19 @@ class Produto(models.Model):
 
 
 class Mesa(models.Model):
-    numero = models.PositiveIntegerField(unique=True)
+    numero = models.CharField(max_length=50, unique=True, verbose_name="Identificador / Nome da mesa")
+
+    @property
+    def nome_exibicao(self):
+        val = str(self.numero).strip()
+        if val.lower().startswith("mesa"):
+            return val
+        if val.isdigit():
+            return f"Mesa {int(val):02d}"
+        return val
 
     def __str__(self):
-        return f"Mesa {self.numero}"
+        return self.nome_exibicao
 
 class Pedido(models.Model):
     class Status(models.TextChoices):
@@ -104,9 +115,11 @@ class ItemPedido(models.Model):
         editable=False,
         default=0,
     )
+    impresso = models.BooleanField(default=False, verbose_name="Impresso para cozinha/bar")
+    criado_em = models.DateTimeField(default=timezone.now)
 
     def save(self, *args, **kwargs):
-        if self._state.adding:
+        if self._state.adding and not self.preco_unitario:
             self.preco_unitario = self.produto.preco
         super().save(*args, **kwargs)
 

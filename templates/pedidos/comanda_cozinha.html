@@ -1,0 +1,205 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Comanda Cozinha · Mesa {{ pedido.mesa.nome_exibicao }} · MesaNexo</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: 'Space Mono', monospace, monospace;
+      background: #f1f5f9;
+      color: #0f172a;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      padding: 2rem 1rem;
+      min-height: 100vh;
+    }
+    .ticket-actions {
+      display: flex;
+      gap: 0.75rem;
+      margin-bottom: 1.5rem;
+    }
+    .btn {
+      padding: 0.6rem 1.25rem;
+      border-radius: 8px;
+      font-family: 'Plus Jakarta Sans', sans-serif;
+      font-weight: 600;
+      font-size: 0.9rem;
+      cursor: pointer;
+      text-decoration: none;
+      display: inline-flex;
+      align-items: center;
+      gap: 0.5rem;
+      border: 1px solid transparent;
+      transition: all 0.2s;
+    }
+    .btn-primary { background: #f36c21; color: #fff; }
+    .btn-primary:hover { background: #d95612; }
+    .btn-secondary { background: #fff; color: #334155; border-color: #cbd5e1; }
+    .btn-secondary:hover { background: #f8fafc; }
+
+    .thermal-ticket {
+      width: 100%;
+      max-width: 380px;
+      background: #fff;
+      padding: 1.75rem 1.25rem;
+      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
+      border-radius: 4px;
+      border-top: 5px solid #f36c21;
+    }
+    .ticket-header {
+      text-align: center;
+      border-bottom: 2px dashed #94a3b8;
+      padding-bottom: 1rem;
+      margin-bottom: 1rem;
+    }
+    .ticket-badge {
+      display: inline-block;
+      font-size: 0.7rem;
+      font-weight: 700;
+      padding: 0.2rem 0.5rem;
+      border-radius: 4px;
+      background: #fed7aa;
+      color: #9a3412;
+      margin-bottom: 0.5rem;
+      letter-spacing: 0.5px;
+    }
+    .ticket-badge.reimpressao {
+      background: #fee2e2;
+      color: #991b1b;
+    }
+    .ticket-title {
+      font-size: 1.25rem;
+      font-weight: 700;
+      text-transform: uppercase;
+      letter-spacing: 1px;
+    }
+    .ticket-meta {
+      font-size: 0.85rem;
+      color: #475569;
+      margin-top: 0.5rem;
+      line-height: 1.4;
+    }
+    .mesa-destaque {
+      font-size: 1.4rem;
+      font-weight: 800;
+      color: #0f172a;
+      margin: 0.25rem 0;
+    }
+    .ticket-items {
+      list-style: none;
+      padding: 0.5rem 0;
+      border-bottom: 2px dashed #94a3b8;
+      margin-bottom: 1rem;
+    }
+    .ticket-item-row {
+      display: flex;
+      align-items: flex-start;
+      padding: 0.6rem 0;
+      font-size: 1.15rem;
+      border-bottom: 1px dotted #e2e8f0;
+    }
+    .ticket-item-row:last-child { border-bottom: none; }
+    .item-qtd {
+      font-weight: 800;
+      font-size: 1.3rem;
+      margin-right: 0.75rem;
+      min-width: 2.2rem;
+      color: #d95612;
+    }
+    .item-nome {
+      font-weight: 700;
+      flex: 1;
+      text-transform: uppercase;
+      line-height: 1.25;
+    }
+    .ticket-footer {
+      text-align: center;
+      font-size: 0.75rem;
+      color: #64748b;
+      margin-top: 0.75rem;
+    }
+    .ticket-empty {
+      text-align: center;
+      padding: 1.5rem 0;
+      color: #64748b;
+    }
+
+    @media print {
+      body { background: #fff; padding: 0; }
+      .ticket-actions { display: none !important; }
+      .thermal-ticket {
+        box-shadow: none;
+        border: none;
+        max-width: 100%;
+        width: 100%;
+        padding: 0;
+      }
+    }
+  </style>
+</head>
+<body>
+
+  <div class="ticket-actions">
+    <button type="button" class="btn btn-primary" onclick="window.print()">
+      🖨️ Imprimir Ticket
+    </button>
+    <a href="{% url 'pedido_detalhe' pedido.pk %}" class="btn btn-secondary">
+      ← Voltar ao Pedido
+    </a>
+  </div>
+
+  <div class="thermal-ticket">
+    <div class="ticket-header">
+      {% if eh_reimpressao %}
+        <span class="ticket-badge reimpressao">⚠️ SEGUNDA VIA / REIMPRESSÃO</span>
+      {% else %}
+        <span class="ticket-badge">NOVOS ITENS · PRODUÇÃO</span>
+      {% endif %}
+      <h1 class="ticket-title">Comanda Cozinha / Bar</h1>
+      <div class="mesa-destaque">{{ pedido.mesa.nome_exibicao }}</div>
+      <div class="ticket-meta">
+        <div><strong>Pedido #{{ pedido.pk }}</strong></div>
+        <div>{{ agora|date:"d/m/Y H:i:s" }}</div>
+        <div>Operador: {{ user.first_name|default:user.username }}</div>
+      </div>
+    </div>
+
+    <ul class="ticket-items">
+      {% for item in itens %}
+        <li class="ticket-item-row">
+          <span class="item-qtd">{{ item.quantidade }}x</span>
+          <span class="item-nome">{{ item.produto.nome }}</span>
+        </li>
+      {% empty %}
+        <li class="ticket-empty">
+          <p>Nenhum novo item pendente de envio para a cozinha.</p>
+          <p style="margin-top: 0.75rem;">
+            <a href="{% url 'imprimir_cozinha' pedido.pk %}?todos=1" class="btn btn-secondary" style="font-size: 0.8rem;">
+              Reimprimir todos os itens do pedido
+            </a>
+          </p>
+        </li>
+      {% endfor %}
+    </ul>
+
+    <div class="ticket-footer">
+      MesaNexo Bar Management · Ticket de Produção
+    </div>
+  </div>
+
+  <script>
+    // Se houver itens novos, abre a caixa de impressão automaticamente após carregar
+    {% if itens %}
+      window.addEventListener("DOMContentLoaded", () => {
+        setTimeout(() => { window.print(); }, 400);
+      });
+    {% endif %}
+  </script>
+</body>
+</html>

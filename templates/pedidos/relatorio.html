@@ -8,15 +8,15 @@
   </div>
 
   <div class="header-actions">
-    <span class="date-badge">
-      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="badge-icon">
-        <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
-        <line x1="16" y1="2" x2="16" y2="6"/>
-        <line x1="8" y1="2" x2="8" y2="6"/>
-        <line x1="3" y1="10" x2="21" y2="10"/>
-      </svg>
-      Hoje ({{ data|date:"d M" }})
-    </span>
+    <form method="get" action="{% url 'relatorio' %}" class="date-filter-bar">
+      <label for="input-data-relatorio" style="font-size: 0.82rem; font-weight: 600; color: #475569;">Filtrar Data:</label>
+      <input type="date" name="data" id="input-data-relatorio" value="{{ data|date:'Y-m-d' }}" class="form-control-date" onchange="this.form.submit()">
+      {% if not eh_hoje %}
+        <a href="{% url 'relatorio' %}" class="btn btn-secondary btn-sm" style="font-size: 0.8rem;">Voltar para Hoje</a>
+      {% else %}
+        <span class="date-badge">Hoje ({{ data|date:"d M" }})</span>
+      {% endif %}
+    </form>
   </div>
 </div>
 
@@ -85,7 +85,7 @@
                 #{{ p.pedido.pk|stringformat:"03d" }}
               </a>
             </td>
-            <td>Mesa {{ p.pedido.mesa.numero|stringformat:"02d" }}</td>
+            <td>{{ p.pedido.mesa.nome_exibicao }}</td>
             <td>{{ p.get_forma_display }}</td>
             <td>
               <span class="badge-status-paid">Pago</span>
@@ -96,7 +96,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="6" class="table-empty">Nenhum pagamento registrado no dia de hoje.</td>
+            <td colspan="6" class="table-empty">Nenhum pagamento registrado nesta data ({{ data|date:"d/m/Y" }}).</td>
           </tr>
         {% endfor %}
       </tbody>

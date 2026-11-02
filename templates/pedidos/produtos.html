@@ -20,6 +20,7 @@
         <tr>
           <th>PRODUTO</th>
           <th>PREÇO UNITÁRIO</th>
+          <th>ESTOQUE</th>
           <th>SITUAÇÃO</th>
           <th class="text-right">AÇÕES</th>
         </tr>
@@ -38,6 +39,17 @@
               </div>
             </td>
             <td><strong>R$ {{ produto.preco|floatformat:2 }}</strong></td>
+            <td>
+              {% if produto.controlar_estoque %}
+                {% if produto.estoque <= 5 %}
+                  <span class="stock-badge stock-badge-low" title="Estoque baixo">{{ produto.estoque }} un.</span>
+                {% else %}
+                  <span class="stock-badge stock-badge-ok">{{ produto.estoque }} un.</span>
+                {% endif %}
+              {% else %}
+                <span class="text-muted" style="font-size: 0.85rem;">Livre</span>
+              {% endif %}
+            </td>
             <td>
               {% if produto.ativo %}
                 <span class="status-pill pill-free">
@@ -75,7 +87,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="4" class="table-empty">Nenhum produto cadastrado até o momento.</td>
+            <td colspan="5" class="table-empty">Nenhum produto cadastrado até o momento.</td>
           </tr>
         {% endfor %}
       </tbody>

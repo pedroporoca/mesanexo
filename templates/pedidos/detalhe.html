@@ -33,11 +33,22 @@
 <!-- CABEÇALHO DO PEDIDO -->
 <div class="page-header order-detail-header">
   <div class="header-titles">
-    <h1 class="page-title">Pedido #{{ pedido.pk|stringformat:"03d" }} — Mesa {{ pedido.mesa.numero|stringformat:"02d" }}</h1>
+    <h1 class="page-title">Pedido #{{ pedido.pk|stringformat:"03d" }} — {{ pedido.mesa.nome_exibicao }}</h1>
     <p class="page-subtitle">Histórico de consumo e liquidação da mesa</p>
   </div>
 
   <div class="header-actions">
+    <a href="{% url 'imprimir_cozinha' pedido.pk %}" target="_blank" class="btn btn-secondary">
+      🍳 Imprimir Cozinha
+      {% if novos_itens_count > 0 %}
+        <span class="badge-count-kitchen">{{ novos_itens_count }} novo{{ novos_itens_count|pluralize }}</span>
+      {% endif %}
+    </a>
+
+    <a href="{% url 'imprimir_conta' pedido.pk %}" target="_blank" class="btn btn-outline">
+      🧾 Imprimir Conta
+    </a>
+
     {% if pedido.status == 'FECHADO' %}
       <span class="badge-status-closed">Fechado</span>
     {% else %}
@@ -72,7 +83,10 @@
 <!-- TABELA DE ITENS CONSUMIDOS -->
 <div class="content-card">
   <div class="card-header-flex">
-    <h2 class="card-title">Itens Consumidos</h2>
+    <div>
+      <h2 class="card-title">Itens Consumidos</h2>
+      <p class="section-subtitle">Acompanhe itens enviados para preparo e pendentes de impressão.</p>
+    </div>
     {% if perms.pedidos.add_itempedido and pedido.status == 'ABERTO' %}
       <button type="button" class="btn btn-primary btn-sm" onclick="document.getElementById('modal-add-item').style.display='flex'">
         + Adicionar ao Pedido
@@ -85,22 +99,77 @@
       <thead>
         <tr>
           <th>Item / Produto</th>
+          <th class="text-center">Status Produção</th>
           <th class="text-center">Quantidade</th>
           <th class="text-right">Valor Unitário</th>
           <th class="text-right">Subtotal</th>
+          {% if pedido.status == 'ABERTO' %}
+            <th class="text-center" style="width: 80px;">Ações</th>
+          {% endif %}
         </tr>
       </thead>
       <tbody>
         {% for item in itens %}
           <tr>
-            <td class="text-bold">{{ item.produto.nome }}</td>
-            <td class="text-center">{{ item.quantidade }}</td>
+            <td>
+              <div class="item-name-cell">
+                <span class="text-bold">{{ item.produto.nome }}</span>
+                {% if item.produto.controlar_estoque %}
+                  <small class="stock-pill">Estoque rest: {{ item.produto.estoque }}</small>
+                {% endif %}
+              </div>
+            </td>
+            <td class="text-center">
+              {% if item.impresso %}
+                <span class="status-tag tag-printed" title="Item já enviado e impresso para a cozinha/bar">✓ Enviado</span>
+              {% else %}
+                <span class="status-tag tag-pending" title="Item adicionado recentemente, pronto para envio">● Novo item</span>
+              {% endif %}
+            </td>
+            <td class="text-center">
+              {% if pedido.status == 'ABERTO' and perms.pedidos.change_itempedido %}
+                <div class="qty-control-inline">
+                  <form action="{% url 'alterar_quantidade_item' pedido.pk item.pk %}" method="post" style="display:inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="delta" value="-1">
+                    <button type="submit" class="btn-qty-mini" title="Diminuir quantidade">−</button>
+                  </form>
+                  <span class="qty-number">{{ item.quantidade }}</span>
+                  <form action="{% url 'alterar_quantidade_item' pedido.pk item.pk %}" method="post" style="display:inline;">
+                    {% csrf_token %}
+                    <input type="hidden" name="delta" value="1">
+                    <button type="submit" class="btn-qty-mini" title="Aumentar quantidade">+</button>
+                  </form>
+                </div>
+              {% else %}
+                <span class="text-bold">{{ item.quantidade }}</span>
+              {% endif %}
+            </td>
             <td class="text-right text-muted">R$ {{ item.preco_unitario|floatformat:2 }}</td>
             <td class="text-right text-bold">R$ {{ item.subtotal|floatformat:2 }}</td>
+            {% if pedido.status == 'ABERTO' %}
+              <td class="text-center">
+                {% if perms.pedidos.delete_itempedido %}
+                  <form action="{% url 'remover_item' pedido.pk item.pk %}" method="post" style="display:inline;" onsubmit="return confirm('Deseja remover {{ item.produto.nome }} deste pedido e retornar ao estoque?')">
+                    {% csrf_token %}
+                    <button type="submit" class="btn-action-delete" title="Remover item do pedido">
+                      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" width="16" height="16">
+                        <polyline points="3 6 5 6 21 6"/>
+                        <path d="M19 6v14a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V6m3 0V4a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2"/>
+                        <line x1="10" y1="11" x2="10" y2="17"/>
+                        <line x1="14" y1="11" x2="14" y2="17"/>
+                      </svg>
+                    </button>
+                  </form>
+                {% endif %}
+              </td>
+            {% endif %}
           </tr>
         {% empty %}
           <tr>
-            <td colspan="4" class="table-empty">Nenhum item adicionado a este pedido ainda.</td>
+            <td colspan="{% if pedido.status == 'ABERTO' %}6{% else %}5{% endif %}" class="table-empty">
+              Nenhum item adicionado a este pedido ainda.
+            </td>
           </tr>
         {% endfor %}
       </tbody>
@@ -190,7 +259,12 @@
         <label for="id_produto">Selecione o produto do cardápio:</label>
         <select name="produto" id="id_produto" required class="form-control">
           {% for p in produtos_disponiveis %}
-            <option value="{{ p.pk }}">{{ p.nome }} — R$ {{ p.preco|floatformat:2 }}</option>
+            <option value="{{ p.pk }}">
+              {{ p.nome }} — R$ {{ p.preco|floatformat:2 }}
+              {% if p.controlar_estoque %}
+                (Estoque: {{ p.estoque }})
+              {% endif %}
+            </option>
           {% endfor %}
         </select>
       </div>
@@ -221,7 +295,7 @@
 
     <div class="payment-due-alert">
       <span>Saldo a Pagar</span>
-      <strong>R$ {{ saldo|floatformat:2 }}</strong>
+      <strong id="label-saldo-devido">R$ {{ saldo|floatformat:2 }}</strong>
     </div>
 
     <form action="{% url 'registrar_pagamento' pedido.pk %}" method="post" class="modal-form">
@@ -233,12 +307,21 @@
 
       <div class="form-group">
         <label for="id_forma_pag">Método de pagamento:</label>
-        <select name="forma" id="id_forma_pag" required class="form-control">
+        <select name="forma" id="id_forma_pag" required class="form-control" onchange="toggleTrocoBox(this.value)">
           <option value="PIX">Pix</option>
           <option value="DINHEIRO">Dinheiro</option>
           <option value="DEBITO">Cartão Débito</option>
           <option value="CREDITO">Cartão Crédito</option>
         </select>
+      </div>
+
+      <!-- Calculadora de Troco Automática para Pagamento em Dinheiro -->
+      <div id="troco-box" style="display: none; background: #f8fafc; border: 1px dashed #cbd5e1; border-radius: 8px; padding: 0.85rem; margin-top: 0.25rem;">
+        <label for="id_valor_entregue" style="font-size: 0.82rem; font-weight: 600; color: #475569;">Valor em dinheiro entregue pelo cliente (R$):</label>
+        <input type="number" step="0.01" min="0.01" id="id_valor_entregue" class="form-control" placeholder="0.00" style="margin-top: 0.25rem;">
+        <div style="margin-top: 0.5rem; font-size: 0.85rem; font-weight: 700; color: #15803d;" id="label-troco-resultado">
+          Troco a devolver: R$ 0,00
+        </div>
       </div>
 
       <div class="modal-footer">
@@ -249,6 +332,48 @@
     </form>
   </div>
 </div>
+
+<script>
+  function toggleTrocoBox(forma) {
+    const box = document.getElementById("troco-box");
+    if (!box) return;
+    if (forma === "DINHEIRO") {
+      box.style.display = "block";
+      calcularTroco();
+    } else {
+      box.style.display = "none";
+    }
+  }
+
+  function calcularTroco() {
+    const inputValorPago = document.getElementById("id_valor_pag");
+    const inputEntregue = document.getElementById("id_valor_entregue");
+    const labelTroco = document.getElementById("label-troco-resultado");
+    if (!inputValorPago || !inputEntregue || !labelTroco) return;
+
+    const valorCobrado = parseFloat(inputValorPago.value) || 0;
+    const valorEntregue = parseFloat(inputEntregue.value) || 0;
+    const troco = valorEntregue - valorCobrado;
+
+    if (valorEntregue <= 0) {
+      labelTroco.textContent = "Informe o valor entregue para calcular o troco.";
+      labelTroco.style.color = "#64748b";
+    } else if (troco >= 0) {
+      labelTroco.textContent = "Troco a devolver: R$ " + troco.toFixed(2).replace(".", ",");
+      labelTroco.style.color = "#15803d";
+    } else {
+      labelTroco.textContent = "Valor entregue é menor que o valor a cobrar (falta R$ " + Math.abs(troco).toFixed(2).replace(".", ",") + ")";
+      labelTroco.style.color = "#dc2626";
+    }
+  }
+
+  document.addEventListener("DOMContentLoaded", function() {
+    const inputEntregue = document.getElementById("id_valor_entregue");
+    const inputValorPago = document.getElementById("id_valor_pag");
+    if (inputEntregue) inputEntregue.addEventListener("input", calcularTroco);
+    if (inputValorPago) inputValorPago.addEventListener("input", calcularTroco);
+  });
+</script>
 {% endif %}
 
 {% endblock %}
