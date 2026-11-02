@@ -23,7 +23,40 @@ from .models import ItemPedido, Mesa, Pagamento, Pedido, Produto
 
 @login_required
 def inicio(request):
-    return render(request, "pedidos/inicio.html")
+    total_mesas = Mesa.objects.count()
+    pedidos_abertos = Pedido.objects.filter(status=Pedido.Status.ABERTO).select_related("mesa")
+    mesas_ocupadas_ids = set(pedidos_abertos.values_list("mesa_id", flat=True))
+    qtd_mesas_ocupadas = len(mesas_ocupadas_ids)
+    qtd_pedidos_abertos = pedidos_abertos.count()
+    taxa_ocupacao = int((qtd_mesas_ocupadas / total_mesas * 100)) if total_mesas > 0 else 0
+
+    is_admin = request.user.groups.filter(name="Administrador").exists() or request.user.is_superuser
+    faturamento_hoje = Decimal("0.00")
+    total_pagamento_pendente = Decimal("0.00")
+
+    if is_admin:
+        hoje = timezone.localdate()
+        faturamento_hoje = (
+            Pagamento.objects.filter(registrado_em__date=hoje)
+            .aggregate(total=Sum("valor"))["total"]
+            or Decimal("0.00")
+        )
+        # Calcula soma de todos os saldos pendentes de pedidos abertos ou fechados
+        pedidos_candidatos = Pedido.objects.filter(status__in=[Pedido.Status.ABERTO, Pedido.Status.FECHADO])
+        total_pagamento_pendente = sum(
+            (p.saldo_pendente for p in pedidos_candidatos if p.saldo_pendente > Decimal("0.00")),
+            Decimal("0.00"),
+        )
+
+    return render(request, "pedidos/inicio.html", {
+        "total_mesas": total_mesas,
+        "qtd_mesas_ocupadas": qtd_mesas_ocupadas,
+        "qtd_pedidos_abertos": qtd_pedidos_abertos,
+        "taxa_ocupacao": taxa_ocupacao,
+        "is_admin": is_admin,
+        "faturamento_hoje": faturamento_hoje,
+        "total_pagamento_pendente": total_pagamento_pendente,
+    })
 
 
 # ==============================================================================
@@ -168,7 +201,7 @@ def pedidos(request):
 @permission_required("pedidos.view_pedido", raise_exception=True)
 def pedido_detalhe(request, pedido_id):
     pedido = get_object_or_404(Pedido.objects.select_related("mesa"), pk=pedido_id)
-    itens = list(pedido.itens.select_related("produto"))
+    itens = list(pedido.itens.select_related("produto").order_by("criado_em"))
     pagamentos = list(pedido.pagamentos.order_by("registrado_em"))
 
     fim = pedido.fechado_em or timezone.now()
@@ -181,6 +214,7 @@ def pedido_detalhe(request, pedido_id):
         duracao = f"{minutos}min"
 
     produtos_disponiveis = Produto.objects.filter(ativo=True).order_by("nome")
+    novos_itens_count = sum(1 for item in itens if not item.impresso)
 
     return render(request, "pedidos/detalhe.html", {
         "pedido": pedido,
@@ -190,6 +224,7 @@ def pedido_detalhe(request, pedido_id):
         "total": pedido.total,
         "pago": pedido.total_pago,
         "saldo": pedido.saldo_pendente,
+        "novos_itens_count": novos_itens_count,
         "item_form": ItemPedidoForm() if pedido.status == Pedido.Status.ABERTO else None,
         "pagamento_form": PagamentoForm(),
         "produtos_disponiveis": produtos_disponiveis,
@@ -210,11 +245,168 @@ def adicionar_item(request, pedido_id):
         if pedido.status == Pedido.Status.FECHADO:
             messages.error(request, "Não é possível lançar itens em um pedido fechado.")
             return redirect("pedido_detalhe", pedido_id=pedido_id)
+
         item = form.save(commit=False)
+        produto = get_object_or_404(Produto.objects.select_for_update(), pk=item.produto_id)
+
+        # Validação e baixa automática de estoque
+        if produto.controlar_estoque and produto.estoque < item.quantidade:
+            messages.error(
+                request,
+                f"Estoque insuficiente de '{produto.nome}'. Disponível: {produto.estoque}.",
+            )
+            return redirect("pedido_detalhe", pedido_id=pedido_id)
+
         item.pedido = pedido
+        item.impresso = False
         item.save()
-    messages.success(request, "Item adicionado com sucesso.")
+
+        if produto.controlar_estoque:
+            produto.estoque -= item.quantidade
+            produto.save(update_fields=["estoque"])
+
+    messages.success(request, f"{item.quantidade}x '{produto.nome}' adicionado(s) com sucesso.")
     return redirect("pedido_detalhe", pedido_id=pedido_id)
+
+
+@login_required
+@permission_required("pedidos.delete_itempedido", raise_exception=True)
+@require_POST
+def remover_item(request, pedido_id, item_id):
+    with transaction.atomic():
+        item = get_object_or_404(
+            ItemPedido.objects.select_for_update().select_related("pedido", "produto"),
+            pk=item_id,
+            pedido_id=pedido_id,
+        )
+        if item.pedido.status == Pedido.Status.FECHADO:
+            messages.error(request, "Não é possível remover itens de um pedido fechado.")
+            return redirect("pedido_detalhe", pedido_id=pedido_id)
+
+        produto = item.produto
+        qtd = item.quantidade
+
+        # Devolve o item cancelado/removido ao estoque
+        if produto.controlar_estoque:
+            produto.estoque += qtd
+            produto.save(update_fields=["estoque"])
+
+        item.delete()
+        messages.success(request, f"Item '{produto.nome}' ({qtd}x) removido do pedido e estornado ao estoque.")
+
+    return redirect("pedido_detalhe", pedido_id=pedido_id)
+
+
+@login_required
+@permission_required("pedidos.change_itempedido", raise_exception=True)
+@require_POST
+def alterar_quantidade_item(request, pedido_id, item_id):
+    with transaction.atomic():
+        item = get_object_or_404(
+            ItemPedido.objects.select_for_update().select_related("pedido", "produto"),
+            pk=item_id,
+            pedido_id=pedido_id,
+        )
+        if item.pedido.status == Pedido.Status.FECHADO:
+            messages.error(request, "Não é possível alterar itens de um pedido fechado.")
+            return redirect("pedido_detalhe", pedido_id=pedido_id)
+
+        delta = request.POST.get("delta")
+        if delta is not None:
+            nova_qtd = item.quantidade + int(delta)
+        else:
+            nova_qtd = int(request.POST.get("quantidade", item.quantidade))
+
+        if nova_qtd <= 0:
+            if item.produto.controlar_estoque:
+                item.produto.estoque += item.quantidade
+                item.produto.save(update_fields=["estoque"])
+            nome_p = item.produto.nome
+            item.delete()
+            messages.success(request, f"Item '{nome_p}' removido do pedido e retornado ao estoque.")
+            return redirect("pedido_detalhe", pedido_id=pedido_id)
+
+        produto = item.produto
+        if nova_qtd > item.quantidade:
+            diferenca = nova_qtd - item.quantidade
+            if produto.controlar_estoque and produto.estoque < diferenca:
+                messages.error(
+                    request,
+                    f"Estoque insuficiente de '{produto.nome}' para adicionar mais {diferenca}. Disponível: {produto.estoque}.",
+                )
+                return redirect("pedido_detalhe", pedido_id=pedido_id)
+            if produto.controlar_estoque:
+                produto.estoque -= diferenca
+                produto.save(update_fields=["estoque"])
+            item.quantidade = nova_qtd
+            item.impresso = False  # O item adicional precisa ser impresso para a cozinha
+            item.save(update_fields=["quantidade", "impresso"])
+        elif nova_qtd < item.quantidade:
+            diferenca = item.quantidade - nova_qtd
+            if produto.controlar_estoque:
+                produto.estoque += diferenca
+                produto.save(update_fields=["estoque"])
+            item.quantidade = nova_qtd
+            item.save(update_fields=["quantidade"])
+
+        messages.success(request, f"Quantidade de '{produto.nome}' alterada para {nova_qtd}.")
+
+    return redirect("pedido_detalhe", pedido_id=pedido_id)
+
+
+@login_required
+@permission_required("pedidos.view_pedido", raise_exception=True)
+def imprimir_cozinha(request, pedido_id):
+    """
+    Imprime os itens da comanda para a cozinha/bar.
+    Por padrão imprime apenas os itens que acabaram de sair (novos/não impressos),
+    ou reimprime a comanda completa com ?todos=1.
+    """
+    pedido = get_object_or_404(Pedido.objects.select_related("mesa"), pk=pedido_id)
+    reimprimir_tudo = request.GET.get("todos") == "1"
+
+    if reimprimir_tudo:
+        itens_comanda = list(pedido.itens.select_related("produto").order_by("criado_em"))
+        eh_reimpressao = True
+    else:
+        # Apenas os novos itens que saíram e ainda não foram impressos
+        itens_comanda = list(pedido.itens.filter(impresso=False).select_related("produto").order_by("criado_em"))
+        eh_reimpressao = False
+        # Marca os novos itens como impressos
+        pedido.itens.filter(impresso=False).update(impresso=True)
+
+    return render(request, "pedidos/comanda_cozinha.html", {
+        "pedido": pedido,
+        "itens": itens_comanda,
+        "eh_reimpressao": eh_reimpressao,
+        "agora": timezone.now(),
+    })
+
+
+@login_required
+@permission_required("pedidos.view_pedido", raise_exception=True)
+def imprimir_conta(request, pedido_id):
+    """
+    Imprime a prévia da conta/conferência da mesa para o cliente,
+    com todos os itens consumidos, pagamentos e saldo a liquidar.
+    """
+    pedido = get_object_or_404(Pedido.objects.select_related("mesa"), pk=pedido_id)
+    itens = list(pedido.itens.select_related("produto").order_by("criado_em"))
+    pagamentos = list(pedido.pagamentos.order_by("registrado_em"))
+
+    fim = pedido.fechado_em or timezone.now()
+    delta = fim - pedido.criado_em
+    horas, resto = divmod(int(delta.total_seconds()), 3600)
+    minutos, _ = divmod(resto, 60)
+    duracao = f"{horas}h {minutos}min" if horas > 0 else f"{minutos}min"
+
+    return render(request, "pedidos/comprovante_conta.html", {
+        "pedido": pedido,
+        "itens": itens,
+        "pagamentos": pagamentos,
+        "duracao": duracao,
+        "agora": timezone.now(),
+    })
 
 
 @login_required
@@ -404,9 +596,17 @@ def redefinir_senha_usuario(request, user_id):
 @login_required
 @permission_required("pedidos.ver_relatorios", raise_exception=True)
 def relatorio(request):
-    hoje = timezone.localdate()
+    data_str = request.GET.get("data")
+    if data_str:
+        try:
+            data_filtro = timezone.datetime.strptime(data_str, "%Y-%m-%d").date()
+        except ValueError:
+            data_filtro = timezone.localdate()
+    else:
+        data_filtro = timezone.localdate()
+
     pagamentos = (
-        Pagamento.objects.filter(registrado_em__date=hoje)
+        Pagamento.objects.filter(registrado_em__date=data_filtro)
         .select_related("pedido__mesa")
         .order_by("-registrado_em")
     )
@@ -428,7 +628,7 @@ def relatorio(request):
         "Janeiro", "Fevereiro", "Março", "Abril", "Maio", "Junho",
         "Julho", "Agosto", "Setembro", "Outubro", "Novembro", "Dezembro"
     ]
-    data_extenso = f"{dias_semana[hoje.weekday()]}, {hoje.day} de {meses_ano[hoje.month - 1]} de {hoje.year}"
+    data_extenso = f"{dias_semana[data_filtro.weekday()]}, {data_filtro.day} de {meses_ano[data_filtro.month - 1]} de {data_filtro.year}"
 
     por_forma = [
         {"nome": "Dinheiro", "total": totais["DINHEIRO"]},
@@ -438,10 +638,11 @@ def relatorio(request):
     ]
 
     return render(request, "pedidos/relatorio.html", {
-        "data": hoje,
+        "data": data_filtro,
         "data_extenso": data_extenso,
         "recebido": recebido,
         "totais": totais,
         "por_forma": por_forma,
         "pagamentos": pagamentos,
+        "eh_hoje": data_filtro == timezone.localdate(),
     })

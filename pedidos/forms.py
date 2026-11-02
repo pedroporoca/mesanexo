@@ -10,25 +10,36 @@ class MesaForm(forms.ModelForm):
         model = Mesa
         fields = ("numero",)
         labels = {
-            "numero": "Número da mesa",
+            "numero": "Identificador / Nome da mesa",
         }
         widgets = {
-            "numero": forms.NumberInput(attrs={
-                "min": "1",
+            "numero": forms.TextInput(attrs={
                 "class": "campo-numero",
-                "placeholder": "Ex: 1",
+                "placeholder": "Ex: 1, 10, Balcão, Varanda 02, Deck VIP...",
                 "required": "required",
             }),
         }
 
     def clean_numero(self):
         numero = self.cleaned_data.get("numero")
-        if numero is not None and numero <= 0:
-            raise forms.ValidationError("O número da mesa deve ser maior que zero.")
-        return numero
+        if not numero or not str(numero).strip():
+            raise forms.ValidationError("Informe o identificador ou nome da mesa.")
+        return str(numero).strip()
 
 
 class ProdutoForm(forms.ModelForm):
+    estoque = forms.IntegerField(
+        required=False,
+        initial=100,
+        min_value=0,
+        label="Quantidade em estoque",
+        widget=forms.NumberInput(attrs={"min": "0", "placeholder": "100"}),
+    )
+    controlar_estoque = forms.BooleanField(
+        required=False,
+        initial=True,
+        label="Controlar estoque automaticamente?",
+    )
     foto = forms.ImageField(
         required=False,
         label="Foto do produto (Upload manual)",
@@ -49,16 +60,22 @@ class ProdutoForm(forms.ModelForm):
 
     class Meta:
         model = Produto
-        fields = ("nome", "preco", "ativo", "foto", "foto_url")
+        fields = ("nome", "preco", "estoque", "controlar_estoque", "ativo", "foto", "foto_url")
         labels = {
             "nome": "Nome do produto",
             "preco": "Preço (R$)",
+            "estoque": "Quantidade em estoque",
+            "controlar_estoque": "Controlar estoque automaticamente?",
             "ativo": "Disponível para venda (ativo)",
         }
         widgets = {
             "nome": forms.TextInput(attrs={"placeholder": "Ex: Cerveja Heineken 600ml", "id": "id_nome_produto"}),
             "preco": forms.NumberInput(attrs={"step": "0.01", "min": "0.01", "placeholder": "0.00"}),
         }
+
+    def clean_estoque(self):
+        val = self.cleaned_data.get("estoque")
+        return 100 if val is None else val
 
     def save(self, commit=True):
         instance = super().save(commit=False)

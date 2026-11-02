@@ -4,8 +4,67 @@
 <div class="page-header">
   <div class="header-titles">
     <h1 class="page-title">Visão Geral do Estabelecimento</h1>
-    <p class="page-subtitle">Olá, {{ user.first_name|default:user.username }}! Selecione uma operação abaixo para iniciar.</p>
+    <p class="page-subtitle">Olá, {{ user.first_name|default:user.username }}! Acompanhe o status operacional e financeiro do bar em tempo real.</p>
   </div>
+</div>
+
+<!-- CARDS DE INDICADORES / KPIS OPERACIONAIS E FINANCEIROS -->
+<div class="overview-kpis-grid">
+  <div class="kpi-card">
+    <div class="kpi-card-header">
+      <span class="kpi-card-label">MESAS OCUPADAS</span>
+      <span class="kpi-card-icon icon-blue">🪑</span>
+    </div>
+    <div class="kpi-card-value">
+      {{ qtd_mesas_ocupadas }} <span class="kpi-card-secondary">/ {{ total_mesas }} mesas</span>
+    </div>
+    <div class="kpi-card-footer">
+      <span class="kpi-badge {% if taxa_ocupacao >= 80 %}kpi-badge-warning{% else %}kpi-badge-info{% endif %}">
+        ● {{ taxa_ocupacao }}% de ocupação no salão
+      </span>
+    </div>
+  </div>
+
+  <div class="kpi-card">
+    <div class="kpi-card-header">
+      <span class="kpi-card-label">PEDIDOS EM ABERTO</span>
+      <span class="kpi-card-icon icon-orange">📋</span>
+    </div>
+    <div class="kpi-card-value">
+      {{ qtd_pedidos_abertos }} <span class="kpi-card-secondary">comandas ativas</span>
+    </div>
+    <div class="kpi-card-footer">
+      <span class="kpi-note">Consumo em andamento</span>
+    </div>
+  </div>
+
+  {% if is_admin %}
+    <div class="kpi-card">
+      <div class="kpi-card-header">
+        <span class="kpi-card-label">FATURAMENTO HOJE</span>
+        <span class="kpi-card-icon icon-green">💰</span>
+      </div>
+      <div class="kpi-card-value text-success">
+        R$ {{ faturamento_hoje|floatformat:2 }}
+      </div>
+      <div class="kpi-card-footer">
+        <span class="kpi-note">Total recebido em caixa hoje</span>
+      </div>
+    </div>
+
+    <div class="kpi-card">
+      <div class="kpi-card-header">
+        <span class="kpi-card-label">PAGAMENTOS PENDENTES</span>
+        <span class="kpi-card-icon icon-yellow">⏳</span>
+      </div>
+      <div class="kpi-card-value text-warning">
+        R$ {{ total_pagamento_pendente|floatformat:2 }}
+      </div>
+      <div class="kpi-card-footer">
+        <span class="kpi-note">Saldos devedores de comandas ativas</span>
+      </div>
+    </div>
+  {% endif %}
 </div>
 
 <div class="dashboard-grid">

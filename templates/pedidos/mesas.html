@@ -33,7 +33,7 @@
   {% for linha in linhas %}
     <div class="table-card {% if linha.status == 'AGUARDANDO' %}table-card-waiting{% endif %}">
       <div class="table-card-header">
-        <h2 class="table-card-title">Mesa {{ linha.mesa.numero|stringformat:"02d" }}</h2>
+        <h2 class="table-card-title">{{ linha.mesa.nome_exibicao }}</h2>
         
         {% if linha.status == 'LIVRE' %}
           <span class="status-pill pill-free">
@@ -82,7 +82,7 @@
             <a href="{% url 'editar_mesa' linha.mesa.pk %}" class="link-admin-action">Editar</a>
           {% endif %}
           {% if perms.pedidos.delete_mesa and not linha.tem_pedidos %}
-            <form action="{% url 'excluir_mesa' linha.mesa.pk %}" method="post" class="form-inline" onsubmit="return confirm('Deseja excluir a Mesa {{ linha.mesa.numero }}?')">
+            <form action="{% url 'excluir_mesa' linha.mesa.pk %}" method="post" class="form-inline" onsubmit="return confirm('Deseja excluir {{ linha.mesa.nome_exibicao }}?')">
               {% csrf_token %}
               <button type="submit" class="link-admin-action link-danger">Excluir</button>
             </form>
