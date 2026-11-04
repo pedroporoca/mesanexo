@@ -1,15 +1,15 @@
 {% extends 'base.html' %}
-{% block title %}Caixa do Dia · MesaNexo{% endblock %}
+{% block title %}Relatório de Faturamento & Caixa · MesaNexo{% endblock %}
 {% block content %}
 <div class="page-header">
   <div class="header-titles">
-    <h1 class="page-title">Caixa do Dia</h1>
-    <p class="page-subtitle">{{ data_extenso }}</p>
+    <h1 class="page-title">Relatório Financeiro & Faturamento</h1>
+    <p class="page-subtitle">Acompanhe faturamento por período (semana, mês, ano), histórico por dia e diário de caixa.</p>
   </div>
 
   <div class="header-actions">
     <form method="get" action="{% url 'relatorio' %}" class="date-filter-bar">
-      <label for="input-data-relatorio" style="font-size: 0.82rem; font-weight: 600; color: #475569;">Filtrar Data:</label>
+      <label for="input-data-relatorio" style="font-size: 0.82rem; font-weight: 600; color: #475569;">Dia Selecionado:</label>
       <input type="date" name="data" id="input-data-relatorio" value="{{ data|date:'Y-m-d' }}" class="form-control-date" onchange="this.form.submit()">
       {% if not eh_hoje %}
         <a href="{% url 'relatorio' %}" class="btn btn-secondary btn-sm" style="font-size: 0.8rem;">Voltar para Hoje</a>
@@ -20,48 +20,148 @@
   </div>
 </div>
 
-<!-- 5 CARDS DE MÉTRICAS (KPIS) -->
-<div class="kpi-grid">
-  <!-- Card 1: Faturamento Total -->
-  <div class="kpi-card kpi-card-highlight">
-    <span class="kpi-label kpi-label-green">FATURAMENTO TOTAL</span>
-    <h2 class="kpi-number kpi-number-green">R$ {{ recebido|floatformat:2 }}</h2>
-    <span class="kpi-caption kpi-caption-green">Total acumulado hoje</span>
+<!-- BLOCO 1: FATURAMENTO CONSOLIDADO POR PERÍODO (SEMANA, MÊS, ANO) -->
+<div style="margin-bottom: 1.5rem;">
+  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
+    <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
+      📈 Faturamento Acumulado por Período
+    </h2>
+    <span style="font-size: 0.8rem; color: var(--text-muted);">Acesso Restrito: Gerência & Administração</span>
   </div>
 
-  <!-- Card 2: Dinheiro -->
-  <div class="kpi-card">
-    <span class="kpi-label">DINHEIRO</span>
-    <h2 class="kpi-number">R$ {{ totais.DINHEIRO|floatformat:2 }}</h2>
-    <span class="kpi-caption">Caixa em espécie</span>
-  </div>
+  <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
+    <!-- Card Faturamento Dia Selecionado -->
+    <div class="kpi-card {% if eh_hoje %}kpi-card-highlight{% endif %}">
+      <span class="kpi-label kpi-label-green">FATURAMENTO DO DIA</span>
+      <h2 class="kpi-number kpi-number-green">R$ {{ recebido|floatformat:2 }}</h2>
+      <span class="kpi-caption">{{ data|date:"d/m/Y" }} ({{ data_extenso|truncatechars:25 }})</span>
+    </div>
 
-  <!-- Card 3: Pix -->
-  <div class="kpi-card">
-    <span class="kpi-label">PIX</span>
-    <h2 class="kpi-number">R$ {{ totais.PIX|floatformat:2 }}</h2>
-    <span class="kpi-caption">Transferências instantâneas</span>
-  </div>
+    <!-- Card Faturamento Semana Atual -->
+    <div class="kpi-card">
+      <span class="kpi-label">ESTA SEMANA</span>
+      <h2 class="kpi-number" style="color: #0369a1;">R$ {{ faturamento_semana|floatformat:2 }}</h2>
+      <span class="kpi-caption">{{ inicio_semana|date:"d/m" }} até {{ fim_semana|date:"d/m" }}</span>
+    </div>
 
-  <!-- Card 4: Cartão Débito -->
-  <div class="kpi-card">
-    <span class="kpi-label">CARTÃO DÉBITO</span>
-    <h2 class="kpi-number">R$ {{ totais.DEBITO|floatformat:2 }}</h2>
-    <span class="kpi-caption">Liquidação imediata</span>
-  </div>
+    <!-- Card Faturamento Mês Atual -->
+    <div class="kpi-card">
+      <span class="kpi-label">ESTE MÊS ({{ mes_atual_nome|upper }})</span>
+      <h2 class="kpi-number" style="color: #4338ca;">R$ {{ faturamento_mes|floatformat:2 }}</h2>
+      <span class="kpi-caption">Consolidado em {{ mes_atual_nome }}</span>
+    </div>
 
-  <!-- Card 5: Cartão Crédito -->
-  <div class="kpi-card">
-    <span class="kpi-label">CARTÃO CRÉDITO</span>
-    <h2 class="kpi-number">R$ {{ totais.CREDITO|floatformat:2 }}</h2>
-    <span class="kpi-caption">Previsão em 30 dias</span>
+    <!-- Card Faturamento Ano Atual -->
+    <div class="kpi-card">
+      <span class="kpi-label">ESTE ANO ({{ ano_atual }})</span>
+      <h2 class="kpi-number" style="color: #0f172a;">R$ {{ faturamento_ano|floatformat:2 }}</h2>
+      <span class="kpi-caption">Total acumulado em {{ ano_atual }}</span>
+    </div>
   </div>
 </div>
 
-<!-- TABELA DIÁRIO DE VENDAS E ENTRADAS -->
+<!-- BLOCO 2: HISTÓRICO COM OS DIAS E FATURAMENTOS DESSES DIAS -->
+<div class="content-card table-section" style="margin-bottom: 1.5rem;">
+  <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
+    <div>
+      <h2 class="section-title">📅 Histórico de Faturamento por Dia</h2>
+      <p class="section-subtitle" style="margin: 0; font-size: 0.8rem; color: var(--text-muted);">
+        Acompanhe o faturamento diário detalhado e clique no dia para ver o extrato de pedidos e formas de pagamento.
+      </p>
+    </div>
+  </div>
+
+  <div class="table-responsive">
+    <table class="data-table">
+      <thead>
+        <tr>
+          <th>DATA</th>
+          <th>DIA DA SEMANA</th>
+          <th class="text-center">ATENDIMENTOS</th>
+          <th class="text-right">PIX</th>
+          <th class="text-right">DINHEIRO</th>
+          <th class="text-right">DÉBITO</th>
+          <th class="text-right">CRÉDITO</th>
+          <th class="text-right">TOTAL DO DIA</th>
+          <th class="text-center">AÇÃO</th>
+        </tr>
+      </thead>
+      <tbody>
+        {% for dia in historico_dias %}
+          <tr class="{% if dia.data == data %}row-highlight{% endif %}" style="{% if dia.data == data %}background: #f0fdf4; font-weight: 600;{% endif %}">
+            <td class="text-bold">
+              {{ dia.data|date:"d/m/Y" }}
+              {% if dia.data == eh_hoje %}
+                <span class="date-badge" style="margin-left: 0.35rem; font-size: 0.7rem; padding: 0.1rem 0.4rem;">Hoje</span>
+              {% endif %}
+            </td>
+            <td class="text-muted">{{ dia.dia_semana }}</td>
+            <td class="text-center">
+              <span class="stock-badge stock-badge-ok">{{ dia.qtd_vendas }}</span>
+            </td>
+            <td class="text-right" style="color: #0369a1;">R$ {{ dia.pix|floatformat:2 }}</td>
+            <td class="text-right" style="color: #15803d;">R$ {{ dia.dinheiro|floatformat:2 }}</td>
+            <td class="text-right" style="color: #475569;">R$ {{ dia.debito|floatformat:2 }}</td>
+            <td class="text-right" style="color: #475569;">R$ {{ dia.credito|floatformat:2 }}</td>
+            <td class="text-right text-bold" style="font-size: 1.05rem; color: #0f172a;">
+              R$ {{ dia.total|floatformat:2 }}
+            </td>
+            <td class="text-center">
+              {% if dia.data == data %}
+                <span style="font-size: 0.8rem; font-weight: 700; color: #15803d;">Visualizando abaixo</span>
+              {% else %}
+                <a href="{% url 'relatorio' %}?data={{ dia.data|date:'Y-m-d' }}" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
+                  Ver Caixa do Dia →
+                </a>
+              {% endif %}
+            </td>
+          </tr>
+        {% empty %}
+          <tr>
+            <td colspan="9" class="table-empty">Nenhum registro de faturamento nos últimos 30 dias.</td>
+          </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- BLOCO 3: DETALHAMENTO DE FORMAS DE PAGAMENTO DO DIA SELECIONADO -->
+<div style="margin-bottom: 1.5rem;">
+  <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.75rem;">
+    💳 Caixa por Método de Pagamento em {{ data|date:"d/m/Y" }}
+  </h2>
+  <div class="kpi-grid">
+    <div class="kpi-card">
+      <span class="kpi-label">DINHEIRO</span>
+      <h2 class="kpi-number">R$ {{ totais.DINHEIRO|floatformat:2 }}</h2>
+      <span class="kpi-caption">Caixa em espécie</span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">PIX</span>
+      <h2 class="kpi-number">R$ {{ totais.PIX|floatformat:2 }}</h2>
+      <span class="kpi-caption">Transferências instantâneas</span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">CARTÃO DÉBITO</span>
+      <h2 class="kpi-number">R$ {{ totais.DEBITO|floatformat:2 }}</h2>
+      <span class="kpi-caption">Liquidação imediata</span>
+    </div>
+
+    <div class="kpi-card">
+      <span class="kpi-label">CARTÃO CRÉDITO</span>
+      <h2 class="kpi-number">R$ {{ totais.CREDITO|floatformat:2 }}</h2>
+      <span class="kpi-caption">Previsão 30 dias</span>
+    </div>
+  </div>
+</div>
+
+<!-- BLOCO 4: DIÁRIO DE VENDAS E ENTRADAS DO DIA SELECIONADO -->
 <div class="content-card table-section">
   <div class="section-header">
-    <h2 class="section-title">Diário de Vendas e Entradas</h2>
+    <h2 class="section-title">Diário de Vendas e Entradas do Dia ({{ data|date:"d/m/Y" }})</h2>
   </div>
 
   <div class="table-responsive">
@@ -103,7 +203,7 @@
       {% if pagamentos %}
         <tfoot>
           <tr>
-            <td colspan="5" class="total-row-label">Total Consolidado do Período</td>
+            <td colspan="5" class="total-row-label">Total Consolidado do Dia</td>
             <td class="text-right total-row-value">R$ {{ recebido|floatformat:2 }}</td>
           </tr>
         </tfoot>
