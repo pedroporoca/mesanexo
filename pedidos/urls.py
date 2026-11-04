@@ -25,8 +25,11 @@ urlpatterns = [
     path("pedidos/<int:pedido_id>/pagamentos/", views.registrar_pagamento, name="registrar_pagamento"),
     path("pedidos/<int:pedido_id>/fechar/", views.fechar_pedido, name="fechar_pedido"),
 
-    # Produtos
+    # Produtos & Categorias
     path("produtos/", views.produtos, name="produtos"),
+    path("produtos/categorias/nova/", views.criar_categoria, name="criar_categoria"),
+    path("produtos/categorias/<int:categoria_id>/editar/", views.editar_categoria, name="editar_categoria"),
+    path("produtos/categorias/<int:categoria_id>/excluir/", views.excluir_categoria, name="excluir_categoria"),
     path("produtos/novo/", views.criar_produto, name="criar_produto"),
     path("produtos/<int:produto_id>/editar/", views.editar_produto, name="editar_produto"),
     path("produtos/<int:produto_id>/alternar-status/", views.alternar_status_produto, name="alternar_status_produto"),

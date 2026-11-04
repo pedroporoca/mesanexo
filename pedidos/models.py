@@ -4,7 +4,28 @@ from django.core.validators import MinValueValidator
 from django.utils import timezone
 # Create your models here.
 
+class CategoriaProduto(models.Model):
+    nome = models.CharField(max_length=60, unique=True, verbose_name="Nome da categoria")
+    ordem = models.PositiveIntegerField(default=0, verbose_name="Ordem de exibição")
+
+    class Meta:
+        verbose_name = "Categoria de Produto"
+        verbose_name_plural = "Categorias de Produtos"
+        ordering = ["ordem", "nome"]
+
+    def __str__(self):
+        return self.nome
+
+
 class Produto(models.Model):
+    categoria = models.ForeignKey(
+        CategoriaProduto,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="produtos",
+        verbose_name="Categoria",
+    )
     nome = models.CharField(max_length=100)
     preco = models.DecimalField(max_digits=10, decimal_places=2, validators=[MinValueValidator(Decimal("0.01"))])
     ativo = models.BooleanField(default=True)

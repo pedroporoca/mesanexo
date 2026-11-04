@@ -6,6 +6,7 @@ PERFIS = {
     "Administrador": {
         "auth": {"add_user", "change_user", "delete_user", "view_user"},
         "pedidos": {
+            "add_categoriaproduto", "change_categoriaproduto", "delete_categoriaproduto", "view_categoriaproduto",
             "add_produto", "change_produto", "delete_produto", "view_produto",
             "add_mesa", "change_mesa", "delete_mesa", "view_mesa",
             "add_pedido", "change_pedido", "view_pedido", "fechar_pedido",
@@ -15,7 +16,7 @@ PERFIS = {
     },
     "Atendimento": {
         "pedidos": {
-            "view_mesa", "view_produto", "add_pedido", "view_pedido",
+            "view_categoriaproduto", "view_mesa", "view_produto", "add_pedido", "view_pedido",
             "add_itempedido", "change_itempedido", "delete_itempedido", "view_itempedido",
         },
     },

@@ -1,15 +1,17 @@
+from datetime import timedelta
 from decimal import Decimal
 
 from django.contrib import messages
 from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.models import User
-from django.db import transaction
+from django.db import models, transaction
 from django.db.models import Sum
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
 
 from .forms import (
+    CategoriaProdutoForm,
     ColaboradorForm,
     EditarColaboradorForm,
     ItemPedidoForm,
@@ -18,7 +20,7 @@ from .forms import (
     ProdutoForm,
     RedefinirSenhaColaboradorForm,
 )
-from .models import ItemPedido, Mesa, Pagamento, Pedido, Produto
+from .models import CategoriaProduto, ItemPedido, Mesa, Pagamento, Pedido, Produto
 
 
 @login_required
@@ -213,7 +215,12 @@ def pedido_detalhe(request, pedido_id):
     else:
         duracao = f"{minutos}min"
 
-    produtos_disponiveis = Produto.objects.filter(ativo=True).order_by("nome")
+    produtos_disponiveis = Produto.objects.filter(ativo=True).select_related("categoria").order_by("nome")
+    categorias = CategoriaProduto.objects.prefetch_related(
+        models.Prefetch("produtos", queryset=Produto.objects.filter(ativo=True).order_by("nome"))
+    ).order_by("ordem", "nome")
+    produtos_sem_categoria = Produto.objects.filter(ativo=True, categoria__isnull=True).order_by("nome")
+
     novos_itens_count = sum(1 for item in itens if not item.impresso)
 
     return render(request, "pedidos/detalhe.html", {
@@ -228,6 +235,8 @@ def pedido_detalhe(request, pedido_id):
         "item_form": ItemPedidoForm() if pedido.status == Pedido.Status.ABERTO else None,
         "pagamento_form": PagamentoForm(),
         "produtos_disponiveis": produtos_disponiveis,
+        "categorias": categorias,
+        "produtos_sem_categoria": produtos_sem_categoria,
     })
 
 
@@ -441,14 +450,72 @@ def fechar_pedido(request, pedido_id):
 
 
 # ==============================================================================
+# CATEGORIAS DE PRODUTOS
+# ==============================================================================
+
+@login_required
+@permission_required("pedidos.add_categoriaproduto", raise_exception=True)
+def criar_categoria(request):
+    form = CategoriaProdutoForm(request.POST or None)
+    if request.method == "POST" and form.is_valid():
+        categoria = form.save()
+        messages.success(request, f"Categoria '{categoria.nome}' cadastrada com sucesso.")
+        return redirect("produtos")
+    return render(request, "pedidos/formulario.html", {
+        "titulo": "Nova Categoria de Produto",
+        "form": form,
+        "voltar_url": "produtos",
+    })
+
+
+@login_required
+@permission_required("pedidos.change_categoriaproduto", raise_exception=True)
+def editar_categoria(request, categoria_id):
+    categoria = get_object_or_404(CategoriaProduto, pk=categoria_id)
+    form = CategoriaProdutoForm(request.POST or None, instance=categoria)
+    if request.method == "POST" and form.is_valid():
+        form.save()
+        messages.success(request, f"Categoria '{categoria.nome}' atualizada com sucesso.")
+        return redirect("produtos")
+    return render(request, "pedidos/formulario.html", {
+        "titulo": f"Editar Categoria {categoria.nome}",
+        "form": form,
+        "voltar_url": "produtos",
+    })
+
+
+@login_required
+@permission_required("pedidos.delete_categoriaproduto", raise_exception=True)
+@require_POST
+def excluir_categoria(request, categoria_id):
+    categoria = get_object_or_404(CategoriaProduto, pk=categoria_id)
+    nome = categoria.nome
+    categoria.delete()
+    messages.success(request, f"Categoria '{nome}' excluída com sucesso. Os produtos vinculados foram mantidos sem categoria.")
+    return redirect("produtos")
+
+
+# ==============================================================================
 # PRODUTOS
 # ==============================================================================
 
 @login_required
 @permission_required("pedidos.view_produto", raise_exception=True)
 def produtos(request):
+    categoria_id = request.GET.get("categoria")
+    qs = Produto.objects.select_related("categoria").order_by("categoria__ordem", "categoria__nome", "nome")
+    
+    if categoria_id == "sem_categoria":
+        qs = qs.filter(categoria__isnull=True)
+    elif categoria_id:
+        qs = qs.filter(categoria_id=categoria_id)
+
+    categorias = CategoriaProduto.objects.prefetch_related("produtos").order_by("ordem", "nome")
+
     return render(request, "pedidos/produtos.html", {
-        "produtos": Produto.objects.order_by("nome")
+        "produtos": qs,
+        "categorias": categorias,
+        "categoria_selecionada": categoria_id,
     })
 
 
@@ -597,13 +664,14 @@ def redefinir_senha_usuario(request, user_id):
 @permission_required("pedidos.ver_relatorios", raise_exception=True)
 def relatorio(request):
     data_str = request.GET.get("data")
+    hoje = timezone.localdate()
     if data_str:
         try:
             data_filtro = timezone.datetime.strptime(data_str, "%Y-%m-%d").date()
         except ValueError:
-            data_filtro = timezone.localdate()
+            data_filtro = hoje
     else:
-        data_filtro = timezone.localdate()
+        data_filtro = hoje
 
     pagamentos = (
         Pagamento.objects.filter(registrado_em__date=data_filtro)
@@ -637,6 +705,61 @@ def relatorio(request):
         {"nome": "Cartão de crédito", "total": totais["CREDITO"]},
     ]
 
+    # Faturamento Semana Atual (Segunda-feira a Domingo)
+    inicio_semana = hoje - timedelta(days=hoje.weekday())
+    fim_semana = inicio_semana + timedelta(days=6)
+    faturamento_semana = (
+        Pagamento.objects.filter(registrado_em__date__range=[inicio_semana, fim_semana])
+        .aggregate(total=Sum("valor"))["total"]
+        or Decimal("0.00")
+    )
+
+    # Faturamento Mês Atual
+    faturamento_mes = (
+        Pagamento.objects.filter(registrado_em__year=hoje.year, registrado_em__month=hoje.month)
+        .aggregate(total=Sum("valor"))["total"]
+        or Decimal("0.00")
+    )
+
+    # Faturamento Ano Atual
+    faturamento_ano = (
+        Pagamento.objects.filter(registrado_em__year=hoje.year)
+        .aggregate(total=Sum("valor"))["total"]
+        or Decimal("0.00")
+    )
+
+    # Histórico por dias (últimos 30 dias com registros ou dias recentes)
+    historico_pagamentos = (
+        Pagamento.objects.filter(registrado_em__date__gte=hoje - timedelta(days=30))
+        .order_by("-registrado_em__date")
+    )
+    dias_dict = {}
+    for p in historico_pagamentos:
+        dia_dt = p.registrado_em.date()
+        if dia_dt not in dias_dict:
+            dias_dict[dia_dt] = {
+                "data": dia_dt,
+                "dia_semana": dias_semana[dia_dt.weekday()],
+                "total": Decimal("0.00"),
+                "qtd_vendas": 0,
+                "pix": Decimal("0.00"),
+                "dinheiro": Decimal("0.00"),
+                "debito": Decimal("0.00"),
+                "credito": Decimal("0.00"),
+            }
+        dias_dict[dia_dt]["total"] += p.valor
+        dias_dict[dia_dt]["qtd_vendas"] += 1
+        if p.forma == "PIX":
+            dias_dict[dia_dt]["pix"] += p.valor
+        elif p.forma == "DINHEIRO":
+            dias_dict[dia_dt]["dinheiro"] += p.valor
+        elif p.forma == "DEBITO":
+            dias_dict[dia_dt]["debito"] += p.valor
+        elif p.forma == "CREDITO":
+            dias_dict[dia_dt]["credito"] += p.valor
+
+    historico_dias = sorted(dias_dict.values(), key=lambda x: x["data"], reverse=True)
+
     return render(request, "pedidos/relatorio.html", {
         "data": data_filtro,
         "data_extenso": data_extenso,
@@ -644,5 +767,13 @@ def relatorio(request):
         "totais": totais,
         "por_forma": por_forma,
         "pagamentos": pagamentos,
-        "eh_hoje": data_filtro == timezone.localdate(),
+        "eh_hoje": data_filtro == hoje,
+        "faturamento_semana": faturamento_semana,
+        "faturamento_mes": faturamento_mes,
+        "faturamento_ano": faturamento_ano,
+        "inicio_semana": inicio_semana,
+        "fim_semana": fim_semana,
+        "mes_atual_nome": meses_ano[hoje.month - 1],
+        "ano_atual": hoje.year,
+        "historico_dias": historico_dias,
     })

@@ -1,16 +1,60 @@
 {% extends 'base.html' %}
-{% block title %}Produtos · MesaNexo{% endblock %}
+{% block title %}Produtos & Categorias · MesaNexo{% endblock %}
 {% block content %}
 <div class="page-header">
   <div class="header-titles">
-    <h1 class="page-title">Cardápio & Produtos</h1>
-    <p class="page-subtitle">Cadastre e gerencie itens e preços comercializados no estabelecimento.</p>
+    <h1 class="page-title">Cardápio, Categorias & Produtos</h1>
+    <p class="page-subtitle">Organize por categorias (cervejas, porções, drinks) e gerencie itens e preços comercializados.</p>
   </div>
-  {% if perms.pedidos.add_produto %}
-    <div class="header-actions">
-      <a class="btn btn-primary" href="{% url 'criar_produto' %}">+ Novo produto</a>
+  <div class="header-actions" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+    {% if perms.pedidos.add_categoriaproduto %}
+      <a class="btn btn-secondary" href="{% url 'criar_categoria' %}">+ Nova Categoria</a>
+    {% endif %}
+    {% if perms.pedidos.add_produto %}
+      <a class="btn btn-primary" href="{% url 'criar_produto' %}">+ Novo Produto</a>
+    {% endif %}
+  </div>
+</div>
+
+<!-- BARRA DE FILTROS POR CATEGORIAS -->
+<div class="content-card" style="padding: 1rem 1.25rem; margin-bottom: 1.25rem;">
+  <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
+    <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
+      <span style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Categorias:</span>
+      <a href="{% url 'produtos' %}" class="btn btn-sm {% if not categoria_selecionada %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 20px;">
+        Todas
+      </a>
+      {% for cat in categorias %}
+        <a href="{% url 'produtos' %}?categoria={{ cat.pk }}" class="btn btn-sm {% if categoria_selecionada == cat.pk|stringformat:'s' %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 20px; display: inline-flex; align-items: center; gap: 0.4rem;">
+          <span>{{ cat.nome }}</span>
+          <span style="font-size: 0.75rem; opacity: 0.8; background: rgba(0,0,0,0.1); padding: 0.1rem 0.4rem; border-radius: 10px;">{{ cat.produtos.count }}</span>
+        </a>
+      {% endfor %}
+      <a href="{% url 'produtos' %}?categoria=sem_categoria" class="btn btn-sm {% if categoria_selecionada == 'sem_categoria' %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 20px;">
+        Sem Categoria
+      </a>
     </div>
-  {% endif %}
+
+    {% if categorias and perms.pedidos.change_categoriaproduto %}
+      <details style="font-size: 0.82rem;">
+        <summary style="cursor: pointer; color: var(--primary-color); font-weight: 600;">⚙️ Gerenciar Categorias</summary>
+        <div style="margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; background: var(--bg-card); padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 8px;">
+          {% for cat in categorias %}
+            <span style="display: inline-flex; align-items: center; gap: 0.3rem; background: #fff; padding: 0.2rem 0.5rem; border: 1px solid var(--border-color); border-radius: 4px;">
+              <strong>{{ cat.nome }}</strong>
+              <a href="{% url 'editar_categoria' cat.pk %}" title="Editar" style="color: var(--primary-color); text-decoration: none;">✏️</a>
+              {% if perms.pedidos.delete_categoriaproduto %}
+                <form action="{% url 'excluir_categoria' cat.pk %}" method="post" style="display: inline;" onsubmit="return confirm('Deseja excluir a categoria {{ cat.nome }}? Os produtos continuarão no sistema sem categoria.')">
+                  {% csrf_token %}
+                  <button type="submit" style="background: none; border: none; cursor: pointer; color: #dc2626; font-size: 0.8rem; padding: 0;" title="Excluir">✕</button>
+                </form>
+              {% endif %}
+            </span>
+          {% endfor %}
+        </div>
+      </details>
+    {% endif %}
+  </div>
 </div>
 
 <div class="content-card table-section">
@@ -19,6 +63,7 @@
       <thead>
         <tr>
           <th>PRODUTO</th>
+          <th>CATEGORIA</th>
           <th>PREÇO UNITÁRIO</th>
           <th>ESTOQUE</th>
           <th>SITUAÇÃO</th>
@@ -37,6 +82,15 @@
                 {% endif %}
                 <span>{{ produto.nome }}</span>
               </div>
+            </td>
+            <td>
+              {% if produto.categoria %}
+                <span class="stock-badge stock-badge-ok" style="background: #e0f2fe; color: #0369a1; border-color: #bae6fd;">
+                  {{ produto.categoria.nome }}
+                </span>
+              {% else %}
+                <span class="text-muted" style="font-size: 0.8rem;">—</span>
+              {% endif %}
             </td>
             <td><strong>R$ {{ produto.preco|floatformat:2 }}</strong></td>
             <td>
@@ -87,7 +141,7 @@
           </tr>
         {% empty %}
           <tr>
-            <td colspan="5" class="table-empty">Nenhum produto cadastrado até o momento.</td>
+            <td colspan="6" class="table-empty">Nenhum produto cadastrado nesta categoria.</td>
           </tr>
         {% endfor %}
       </tbody>

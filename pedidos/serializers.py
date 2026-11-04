@@ -1,10 +1,17 @@
 from rest_framework import serializers
-from .models import Produto
+from .models import CategoriaProduto, Produto
 from .image_search import buscar_primeira_imagem
+
+
+class CategoriaProdutoSerializer(serializers.ModelSerializer):
+    class Meta:
+        model = CategoriaProduto
+        fields = ["id", "nome", "ordem"]
 
 
 class ProdutoSerializer(serializers.ModelSerializer):
     """Serializer para CRUD completo de produtos via REST API."""
+    categoria_nome = serializers.ReadOnlyField(source="categoria.nome")
     imagem_url = serializers.ReadOnlyField()
     auto_buscar_imagem = serializers.BooleanField(
         write_only=True,
@@ -17,6 +24,8 @@ class ProdutoSerializer(serializers.ModelSerializer):
         model = Produto
         fields = [
             "id",
+            "categoria",
+            "categoria_nome",
             "nome",
             "preco",
             "ativo",

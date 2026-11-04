@@ -9,7 +9,7 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import ItemPedido, Mesa, Pagamento, Pedido, Produto
+from .models import CategoriaProduto, ItemPedido, Mesa, Pagamento, Pedido, Produto
 
 
 class FluxoPorPerfilTests(TestCase):
@@ -502,5 +502,68 @@ class FuncionalidadesAvancadasMVPTests(TestCase):
         resp_ontem = self.client.get(reverse("relatorio"), {"data": ontem.strftime("%Y-%m-%d")})
         self.assertEqual(resp_ontem.status_code, 200)
         self.assertEqual(resp_ontem.context["recebido"], Decimal("50.00"))
+
+    def test_categoria_produtos_criacao_e_vinculo(self):
+        self.client.force_login(self.admin)
+        # 1. Cria categoria Cerveja
+        resp_cat = self.client.post(reverse("criar_categoria"), {
+            "nome": "Cerveja",
+            "ordem": 1,
+        })
+        self.assertRedirects(resp_cat, reverse("produtos"))
+        cat_cerveja = CategoriaProduto.objects.get(nome="Cerveja")
+
+        # 2. Cria Heineken e Brahma vinculados à categoria Cerveja
+        resp_h = self.client.post(reverse("criar_produto"), {
+            "nome": "Heineken 600ml",
+            "preco": "15.00",
+            "categoria": cat_cerveja.pk,
+            "estoque": 24,
+            "controlar_estoque": True,
+            "ativo": True,
+        })
+        self.assertRedirects(resp_h, reverse("produtos"))
+
+        resp_b = self.client.post(reverse("criar_produto"), {
+            "nome": "Brahma Chopp 600ml",
+            "preco": "11.00",
+            "categoria": cat_cerveja.pk,
+            "estoque": 30,
+            "controlar_estoque": True,
+            "ativo": True,
+        })
+        self.assertRedirects(resp_b, reverse("produtos"))
+
+        self.assertEqual(cat_cerveja.produtos.count(), 2)
+
+        # 3. Na tela de pedido_detalhe, os produtos e categorias são renderizados no catálogo
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        resp_detalhe = self.client.get(reverse("pedido_detalhe", args=[pedido.pk]))
+        self.assertEqual(resp_detalhe.status_code, 200)
+        self.assertContains(resp_detalhe, "Cerveja")
+        self.assertContains(resp_detalhe, "Heineken 600ml")
+        self.assertContains(resp_detalhe, "Brahma Chopp 600ml")
+
+    def test_relatorio_faturamento_semana_mes_ano_e_historico(self):
+        self.client.force_login(self.admin)
+        hoje = timezone.localdate()
+
+        pedido = Pedido.objects.create(mesa=self.mesa)
+        # Pagamento hoje
+        Pagamento.objects.create(pedido=pedido, forma="PIX", valor=Decimal("100.00"))
+
+        resp = self.client.get(reverse("relatorio"))
+        self.assertEqual(resp.status_code, 200)
+
+        # Deve conter faturamento semana, mês e ano
+        self.assertGreaterEqual(resp.context["faturamento_semana"], Decimal("100.00"))
+        self.assertGreaterEqual(resp.context["faturamento_mes"], Decimal("100.00"))
+        self.assertGreaterEqual(resp.context["faturamento_ano"], Decimal("100.00"))
+        self.assertTrue(len(resp.context["historico_dias"]) >= 1)
+
+        # Atendente não pode ver o relatório financeiro
+        self.client.force_login(self.atendente)
+        resp_atend = self.client.get(reverse("relatorio"))
+        self.assertEqual(resp_atend.status_code, 403)
 
 

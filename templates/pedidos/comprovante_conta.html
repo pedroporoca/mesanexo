@@ -3,161 +3,131 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
-  <title>Conta · {{ pedido.mesa.nome_exibicao }} · MesaNexo</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;600;700;800&family=Space+Mono:wght@400;700&display=swap" rel="stylesheet">
+  <title>Conta · {{ pedido.mesa.nome_exibicao }}</title>
   <style>
     * { box-sizing: border-box; margin: 0; padding: 0; }
     body {
-      font-family: 'Space Mono', monospace;
+      font-family: 'Courier New', Courier, monospace;
       background: #f1f5f9;
-      color: #0f172a;
+      color: #000;
       display: flex;
       flex-direction: column;
       align-items: center;
-      padding: 2rem 1rem;
+      padding: 1rem 0.5rem;
       min-height: 100vh;
+      font-size: 13px;
+      line-height: 1.25;
     }
     .bill-actions {
       display: flex;
-      gap: 0.75rem;
-      margin-bottom: 1.5rem;
+      gap: 0.5rem;
+      margin-bottom: 1rem;
     }
     .btn {
-      padding: 0.6rem 1.25rem;
-      border-radius: 8px;
-      font-family: 'Plus Jakarta Sans', sans-serif;
+      padding: 0.5rem 1rem;
+      border-radius: 6px;
+      font-family: system-ui, -apple-system, sans-serif;
       font-weight: 600;
-      font-size: 0.9rem;
+      font-size: 0.85rem;
       cursor: pointer;
       text-decoration: none;
       display: inline-flex;
       align-items: center;
-      gap: 0.5rem;
+      gap: 0.4rem;
       border: 1px solid transparent;
-      transition: all 0.2s;
     }
-    .btn-primary { background: #f36c21; color: #fff; }
-    .btn-primary:hover { background: #d95612; }
+    .btn-primary { background: #0f172a; color: #fff; }
     .btn-secondary { background: #fff; color: #334155; border-color: #cbd5e1; }
-    .btn-secondary:hover { background: #f8fafc; }
 
     .bill-receipt {
       width: 100%;
-      max-width: 420px;
+      max-width: 320px;
       background: #fff;
-      padding: 2rem 1.5rem;
-      box-shadow: 0 4px 20px rgba(0,0,0,0.08);
-      border-radius: 4px;
-      border-top: 5px solid #0f172a;
-      font-size: 0.88rem;
+      padding: 0.75rem 0.5rem;
+      box-shadow: 0 2px 8px rgba(0,0,0,0.1);
+      border-radius: 2px;
+    }
+    .divider {
+      border: none;
+      border-top: 1px dashed #000;
+      margin: 0.35rem 0;
     }
     .bill-header {
       text-align: center;
-      border-bottom: 2px dashed #94a3b8;
-      padding-bottom: 1rem;
-      margin-bottom: 1rem;
-    }
-    .bill-brand {
-      font-size: 1.4rem;
-      font-weight: 800;
-      font-family: 'Plus Jakarta Sans', sans-serif;
-      color: #0f172a;
-      letter-spacing: 0.5px;
-    }
-    .bill-subbrand {
-      font-size: 0.75rem;
-      color: #64748b;
-      letter-spacing: 1.5px;
-      margin-bottom: 0.5rem;
+      padding-bottom: 0.25rem;
     }
     .bill-type {
       font-weight: 700;
       font-size: 0.95rem;
-      margin-top: 0.5rem;
       text-transform: uppercase;
-      color: #334155;
+      letter-spacing: 0.5px;
     }
     .bill-table-name {
-      font-size: 1.5rem;
+      font-size: 1.3rem;
       font-weight: 800;
-      color: #f36c21;
-      margin: 0.25rem 0;
+      margin: 0.15rem 0;
     }
     .bill-meta {
-      font-size: 0.8rem;
-      color: #475569;
-      line-height: 1.4;
+      font-size: 0.75rem;
+      line-height: 1.25;
     }
     .bill-table {
       width: 100%;
       border-collapse: collapse;
-      margin: 1rem 0;
-      border-bottom: 2px dashed #94a3b8;
-      padding-bottom: 0.5rem;
+      margin: 0.25rem 0;
     }
     .bill-table th {
       text-align: left;
       font-size: 0.75rem;
-      color: #64748b;
       text-transform: uppercase;
-      padding-bottom: 0.5rem;
-      border-bottom: 1px solid #cbd5e1;
+      padding: 0.2rem 0;
+      border-bottom: 1px dashed #000;
     }
     .bill-table td {
-      padding: 0.5rem 0;
+      padding: 0.2rem 0;
       vertical-align: top;
-      font-size: 0.88rem;
+      font-size: 0.8rem;
     }
     .text-right { text-align: right; }
     .text-center { text-align: center; }
 
     .bill-totals {
-      border-bottom: 2px dashed #94a3b8;
-      padding-bottom: 1rem;
-      margin-bottom: 1rem;
+      padding: 0.2rem 0;
     }
     .total-row {
       display: flex;
       justify-content: space-between;
-      padding: 0.35rem 0;
-      font-size: 0.95rem;
+      padding: 0.15rem 0;
+      font-size: 0.85rem;
     }
     .total-row.destaque {
-      font-size: 1.3rem;
+      font-size: 1.05rem;
       font-weight: 800;
-      color: #0f172a;
-      border-top: 1px solid #e2e8f0;
-      margin-top: 0.5rem;
-      padding-top: 0.5rem;
-    }
-    .total-row.saldo-pendente {
-      color: #b91c1c;
-      font-weight: 700;
-    }
-    .total-row.saldo-liquidado {
-      color: #15803d;
-      font-weight: 700;
+      border-top: 1px dashed #000;
+      margin-top: 0.25rem;
+      padding-top: 0.25rem;
     }
     .payments-section {
-      font-size: 0.8rem;
-      color: #475569;
-      margin: 0.5rem 0;
-      padding: 0.5rem 0;
-      border-top: 1px dotted #e2e8f0;
+      font-size: 0.75rem;
+      margin: 0.25rem 0;
+      padding: 0.2rem 0;
+      border-top: 1px dotted #888;
     }
 
     .bill-footer {
       text-align: center;
-      font-size: 0.75rem;
-      color: #64748b;
-      line-height: 1.5;
+      font-size: 0.72rem;
+      line-height: 1.3;
+      padding-top: 0.3rem;
     }
-    .bill-footer strong { color: #0f172a; }
 
     @media print {
-      body { background: #fff; padding: 0; }
+      body {
+        background: #fff;
+        padding: 0;
+        margin: 0;
+        color: #000;
+      }
       .bill-actions { display: none !important; }
       .bill-receipt {
         box-shadow: none;
@@ -165,6 +135,10 @@
         max-width: 100%;
         width: 100%;
         padding: 0;
+        margin: 0;
+      }
+      @page {
+        margin: 2mm;
       }
     }
   </style>
@@ -182,41 +156,42 @@
 
   <div class="bill-receipt">
     <div class="bill-header">
-      <div class="bill-brand">MesaNexo</div>
-      <div class="bill-subbrand">BAR & RESTAURANTE</div>
       <div class="bill-type">Conferência de Mesa</div>
       <div class="bill-table-name">{{ pedido.mesa.nome_exibicao }}</div>
       <div class="bill-meta">
-        <div>Pedido #{{ pedido.pk }} · Emissão: {{ agora|date:"d/m/Y H:i" }}</div>
-        <div>Início: {{ pedido.criado_em|date:"H:i" }} · Duração: {{ duracao }}</div>
-        <div>Atendente: {{ user.first_name|default:user.username }}</div>
+        <div>Pedido #{{ pedido.pk }} · {{ agora|date:"d/m/Y H:i" }}</div>
+        <div>Início: {{ pedido.criado_em|date:"H:i" }} ({{ duracao }}) · Atend: {{ user.first_name|default:user.username }}</div>
       </div>
     </div>
+
+    <hr class="divider">
 
     <table class="bill-table">
       <thead>
         <tr>
-          <th>Qtd</th>
-          <th>Item</th>
-          <th class="text-right">Unit</th>
-          <th class="text-right">Total</th>
+          <th style="width: 12%;">Qtd</th>
+          <th style="width: 48%;">Item</th>
+          <th class="text-right" style="width: 20%;">Unit</th>
+          <th class="text-right" style="width: 20%;">Total</th>
         </tr>
       </thead>
       <tbody>
         {% for item in itens %}
           <tr>
-            <td style="font-weight: 700; width: 10%;">{{ item.quantidade }}x</td>
-            <td style="width: 50%;">{{ item.produto.nome }}</td>
-            <td class="text-right" style="width: 20%; color: #64748b;">R$ {{ item.preco_unitario|floatformat:2 }}</td>
-            <td class="text-right" style="font-weight: 700; width: 20%;">R$ {{ item.subtotal|floatformat:2 }}</td>
+            <td style="font-weight: 700;">{{ item.quantidade }}x</td>
+            <td>{{ item.produto.nome }}</td>
+            <td class="text-right">{{ item.preco_unitario|floatformat:2 }}</td>
+            <td class="text-right" style="font-weight: 700;">{{ item.subtotal|floatformat:2 }}</td>
           </tr>
         {% empty %}
           <tr>
-            <td colspan="4" class="text-center" style="padding: 1rem 0;">Nenhum item consumido.</td>
+            <td colspan="4" class="text-center" style="padding: 0.5rem 0;">Nenhum item consumido.</td>
           </tr>
         {% endfor %}
       </tbody>
     </table>
+
+    <hr class="divider">
 
     <div class="bill-totals">
       <div class="total-row">
@@ -226,7 +201,7 @@
 
       {% if pagamentos %}
         <div class="payments-section">
-          <div style="font-weight: 600; margin-bottom: 0.25rem;">Pagamentos realizados:</div>
+          <div style="font-weight: 600; margin-bottom: 0.15rem;">Pagamentos realizados:</div>
           {% for p in pagamentos %}
             <div style="display: flex; justify-content: space-between;">
               <span>• {{ p.registrado_em|date:"H:i" }} {{ p.get_forma_display }}</span>
@@ -236,31 +211,29 @@
         </div>
         <div class="total-row">
           <span>TOTAL PAGO</span>
-          <strong style="color: #15803d;">- R$ {{ pedido.total_pago|floatformat:2 }}</strong>
+          <strong>- R$ {{ pedido.total_pago|floatformat:2 }}</strong>
         </div>
       {% endif %}
 
       {% if pedido.saldo_pendente > 0 %}
-        <div class="total-row destaque saldo-pendente">
+        <div class="total-row destaque">
           <span>A PAGAR</span>
           <span>R$ {{ pedido.saldo_pendente|floatformat:2 }}</span>
         </div>
       {% else %}
-        <div class="total-row destaque saldo-liquidado">
+        <div class="total-row destaque">
           <span>CONTA LIQUIDADA</span>
           <span>R$ 0,00</span>
         </div>
       {% endif %}
     </div>
 
+    <hr class="divider">
+
     <div class="bill-footer">
-      <div>Aceitamos: <strong>PIX · Dinheiro · Cartões Débito/Crédito</strong></div>
-      <div style="margin: 0.5rem 0; font-size: 0.7rem; color: #94a3b8;">
-        Documento auxiliar para conferência de consumo.<br>Não possui valor fiscal.
-      </div>
-      <div style="font-weight: 700; font-size: 0.85rem; color: #0f172a; margin-top: 0.5rem;">
-        Obrigado pela preferência! Volte sempre!
-      </div>
+      <div>PIX · Dinheiro · Cartão</div>
+      <div style="font-size: 0.68rem; margin: 0.2rem 0;">Doc. auxiliar de conferência - sem valor fiscal</div>
+      <div style="font-weight: 700; margin-top: 0.2rem;">Obrigado pela preferência!</div>
     </div>
   </div>
 

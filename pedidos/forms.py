@@ -2,7 +2,33 @@ from django import forms
 from django.contrib.auth.forms import SetPasswordForm, UserCreationForm
 from django.contrib.auth.models import Group, User
 
-from .models import ItemPedido, Mesa, Pagamento, Produto
+from .models import CategoriaProduto, ItemPedido, Mesa, Pagamento, Produto
+
+
+class CategoriaProdutoForm(forms.ModelForm):
+    class Meta:
+        model = CategoriaProduto
+        fields = ("nome", "ordem")
+        labels = {
+            "nome": "Nome da categoria",
+            "ordem": "Ordem de exibição",
+        }
+        widgets = {
+            "nome": forms.TextInput(attrs={
+                "placeholder": "Ex: Cervejas, Destilados, Petiscos, Sucos...",
+                "required": "required",
+            }),
+            "ordem": forms.NumberInput(attrs={
+                "placeholder": "0",
+                "min": "0",
+            }),
+        }
+
+    def clean_nome(self):
+        nome = self.cleaned_data.get("nome")
+        if not nome or not str(nome).strip():
+            raise forms.ValidationError("Informe o nome da categoria.")
+        return str(nome).strip()
 
 
 class MesaForm(forms.ModelForm):
@@ -60,8 +86,9 @@ class ProdutoForm(forms.ModelForm):
 
     class Meta:
         model = Produto
-        fields = ("nome", "preco", "estoque", "controlar_estoque", "ativo", "foto", "foto_url")
+        fields = ("categoria", "nome", "preco", "estoque", "controlar_estoque", "ativo", "foto", "foto_url")
         labels = {
+            "categoria": "Categoria do produto",
             "nome": "Nome do produto",
             "preco": "Preço (R$)",
             "estoque": "Quantidade em estoque",
@@ -69,6 +96,7 @@ class ProdutoForm(forms.ModelForm):
             "ativo": "Disponível para venda (ativo)",
         }
         widgets = {
+            "categoria": forms.Select(attrs={"class": "form-control"}),
             "nome": forms.TextInput(attrs={"placeholder": "Ex: Cerveja Heineken 600ml", "id": "id_nome_produto"}),
             "preco": forms.NumberInput(attrs={"step": "0.01", "min": "0.01", "placeholder": "0.00"}),
         }
