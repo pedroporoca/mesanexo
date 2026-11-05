@@ -26,6 +26,9 @@ print("ERRO: Não foi possível conectar ao banco de dados no tempo limite.")
 sys.exit(1)
 EOF
 
+echo "==> Coletando arquivos estáticos..."
+python manage.py collectstatic --noinput
+
 echo "==> Aplicando migrações do banco de dados..."
 python manage.py migrate --noinput
 
