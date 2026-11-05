@@ -1,14 +1,12 @@
 services:
   db:
-    image: docker.io/library/postgres:16-alpine
+    image: postgres:16-alpine
     container_name: mesanexo_db
     restart: unless-stopped
     environment:
       POSTGRES_DB: ${DB_NAME:-mesanexo}
       POSTGRES_USER: ${DB_USER:-mesanexo}
-      POSTGRES_PASSWORD: ${DB_PASSWORD:-mesanexo_dev_password}
-    ports:
-      - "${DB_PORT:-5432}:5432"
+      POSTGRES_PASSWORD: ${DB_PASSWORD:?Defina DB_PASSWORD no .env}
     volumes:
       - postgres_data:/var/lib/postgresql/data
     healthcheck:
@@ -16,28 +14,36 @@ services:
       interval: 5s
       timeout: 5s
       retries: 5
+    networks:
+      - backend
 
   web:
     build: .
     container_name: mesanexo_web
     restart: unless-stopped
-    command: python manage.py runserver 0.0.0.0:8000
-    volumes:
-      - .:/app:z
     ports:
-      - "8000:8000"
+      - "127.0.0.1:8000:8000"
     environment:
       - DB_HOST=db
       - DB_PORT=5432
       - DB_NAME=${DB_NAME:-mesanexo}
       - DB_USER=${DB_USER:-mesanexo}
-      - DB_PASSWORD=${DB_PASSWORD:-mesanexo_dev_password}
-      - DEBUG=${DEBUG:-True}
-      - SECRET_KEY=${SECRET_KEY:-django-insecure-dev-key-mesanexo}
-      - ALLOWED_HOSTS=${ALLOWED_HOSTS:-localhost,127.0.0.1,0.0.0.0,web,10.0.0.101,*}
+      - DB_PASSWORD=${DB_PASSWORD:?Defina DB_PASSWORD no .env}
+      - DEBUG=False
+      - SECRET_KEY=${SECRET_KEY:?Defina SECRET_KEY no .env}
+      - ALLOWED_HOSTS=${ALLOWED_HOSTS:?Defina ALLOWED_HOSTS no .env}
+      - CSRF_TRUSTED_ORIGINS=${CSRF_TRUSTED_ORIGINS:?Defina CSRF_TRUSTED_ORIGINS no .env}
     depends_on:
       db:
         condition: service_healthy
+    volumes:
+      - ./media:/app/media
+    networks:
+      - backend
 
 volumes:
   postgres_data:
+
+networks:
+  backend:
+    driver: bridge

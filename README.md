@@ -17,13 +17,13 @@
 - [Estrutura do Projeto](#-estrutura-do-projeto)
 - [Requisitos de Sistema](#-requisitos-de-sistema)
 - [Como Executar](#-como-executar)
-  - [Opção 1: Com Docker / Podman (Recomendado)](#opção-1-com-docker--podman-recomendado)
+  - [Opção 1: Docker Compose](#opção-1-com-docker-compose)
   - [Opção 2: Instalação Manual no Host](#opção-2-instalação-manual-no-host)
 - [Variáveis de Ambiente](#-variáveis-de-ambiente)
 - [Endpoints da API REST](#-endpoints-da-api-rest)
 - [Impressão de Comandas e Conta](#-impressão-de-comandas-e-conta)
 - [Suíte de Testes](#-suíte-de-testes)
-- [Deploy em Produção (Render / Cloud)](#-deploy-em-produção-render--cloud)
+- [Deploy em produção (VPS Hostinger KVM2)](#-deploy-em-produção-vps-hostinger-kvm2)
 - [Boas Práticas e Segurança](#-boas-práticas-e-segurança)
 
 ---
@@ -96,9 +96,8 @@ mesanexo/
 │   └── registration/       # Tela de login
 ├── staticfiles/            # Arquivos estáticos coletados para produção
 ├── Dockerfile              # Imagem Docker otimizada da aplicação
-├── docker-compose.yml      # Orquestração do app Django + banco PostgreSQL
 ├── entrypoint.sh           # Script de inicialização automática (aguarda DB, migra e configura perfis)
-├── build.sh                # Script de compilação para plataformas PaaS (Render)
+├── docker-compose.yml      # Django/Gunicorn e PostgreSQL para produção
 └── requirements.txt        # Dependências Python do projeto
 ```
 
@@ -114,37 +113,9 @@ mesanexo/
 
 ## 🛠️ Como Executar
 
-### Opção 1: Com Docker / Podman (Recomendado)
+### Opção 1: Docker Compose
 
-Esta opção inicializa automaticamente o banco de dados PostgreSQL e o servidor web Django, aplicando todas as migrações e sincronizando os grupos de acesso.
-
-1. **Suba os containers:**
-   ```bash
-   # Com Docker:
-   docker compose up -d --build
-
-   # Ou com Podman:
-   podman-compose up -d --build
-   ```
-
-2. **Crie a conta de Administrador inicial (Superusuário):**
-   ```bash
-   # Com Docker:
-   docker compose exec web python manage.py createsuperuser
-
-   # Ou com Podman:
-   podman-compose exec web python manage.py createsuperuser
-   ```
-
-3. **Acesse no navegador:**
-   - URL da aplicação: [http://127.0.0.1:8000/entrar/](http://127.0.0.1:8000/entrar/)
-   - Painel Django Admin: [http://127.0.0.1:8000/admin/](http://127.0.0.1:8000/admin/)
-
-4. **Para parar os serviços:**
-   ```bash
-   docker compose down
-   # ou: podman-compose down
-   ```
+O Compose do repositório está configurado para produção e espera o domínio público e variáveis secretas. Siga o [guia de deploy no VPS](#-deploy-em-produção-vps-hostinger-kvm2). Para desenvolvimento local, use a instalação manual abaixo.
 
 ---
 
@@ -249,14 +220,37 @@ python manage.py test --settings=config.test_settings
 
 ---
 
-## 🚀 Deploy em Produção (Render / Cloud)
+## 🚀 Deploy em produção (VPS Hostinger KVM2)
 
-O repositório já inclui configurações prontas para deploy simplificado na nuvem:
+O `docker-compose.yml` sobe Django/Gunicorn e PostgreSQL. O app publica a porta `8000` apenas em `127.0.0.1`; o Nginx do CloudPanel faz o proxy HTTPS. PostgreSQL não publica porta externa. Fotos ficam em `./media` no host, e o banco no volume persistente `postgres_data`.
 
-- **Render Blueprint (`render.yaml`)**:
-  Provisiona automaticamente a aplicação Web em Python com servidor **Gunicorn** e a instância gerenciada do PostgreSQL.
-- **Script de Build (`build.sh`)**:
-  Executa a instalação de dependências, coleta de estáticos para o **WhiteNoise** e aplicação de migrações durante o deploy.
+1. Aponte o registro DNS `A` do seu domínio para o IPv4 do VPS. No CloudPanel, crie um site do tipo **Reverse Proxy** apontando para `http://127.0.0.1:8000` e emita/ative o certificado SSL para o domínio.
+2. No Vhost Editor desse site, confirme que o proxy encaminha `Host` e `X-Forwarded-Proto` (com o valor `$scheme`). Adicione este bloco dentro do `server` para as imagens enviadas pelo app:
+   ```nginx
+   location ^~ /media/ {
+       alias /opt/mesanexo/media/;
+       expires 7d;
+       add_header Cache-Control "public";
+   }
+   ```
+   O exemplo pressupõe que o repositório estará em `/opt/mesanexo`; ajuste o caminho `alias` se usar outro diretório. O CloudPanel documenta o [Vhost Editor](https://www.cloudpanel.io/docs/v2/frontend-area/vhost/) para regras de proxy e as [configurações de Reverse Proxy](https://www.cloudpanel.io/docs/v2/frontend-area/settings/).
+3. Instale Docker Engine e o plugin Docker Compose no VPS, conecte por SSH e clone este repositório em `/opt/mesanexo`.
+4. Na pasta do projeto, crie as variáveis de produção:
+   ```bash
+   sudo mkdir -p /opt/mesanexo/media
+   sudo chown 10001:10001 /opt/mesanexo/media
+   cp .env.production.example .env
+   nano .env
+   ```
+   Substitua `ALLOWED_HOSTS`, `CSRF_TRUSTED_ORIGINS`, `SECRET_KEY` e `DB_PASSWORD` por valores reais. Para incluir `www`, liste os dois hosts em `ALLOWED_HOSTS` e as duas origens HTTPS em `CSRF_TRUSTED_ORIGINS`. Gere chaves aleatórias com `openssl rand -base64 48`.
+5. Inicie a aplicação:
+   ```bash
+   docker compose up -d --build
+   docker compose exec web python manage.py createsuperuser
+   ```
+6. Acesse `https://seu-dominio`. Para publicar uma atualização, execute `git pull` e `docker compose up -d --build`; a inicialização aplica migrações e sincroniza os perfis.
+
+Faça backups regulares do PostgreSQL e mantenha cópia do volume `postgres_data` e da pasta `/opt/mesanexo/media`. Os dados persistem entre atualizações, mas cópias no mesmo VPS não substituem um backup fora do servidor.
 
 ---
 

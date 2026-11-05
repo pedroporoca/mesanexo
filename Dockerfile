@@ -13,10 +13,14 @@ RUN pip install --no-cache-dir --upgrade pip && \
 # Copia o código do projeto
 COPY . /app/
 
-# Garante permissão de execução para o entrypoint
-RUN chmod +x /app/entrypoint.sh
+# Um usuário sem privilégios executa o servidor da aplicação.
+RUN chmod +x /app/entrypoint.sh && \
+    useradd --create-home --uid 10001 app && \
+    chown -R app:app /app
+
+USER app
 
 EXPOSE 8000
 
 ENTRYPOINT ["/app/entrypoint.sh"]
-CMD ["python", "manage.py", "runserver", "0.0.0.0:8000"]
+CMD ["gunicorn", "config.wsgi:application", "--bind", "0.0.0.0:8000", "--workers", "2", "--access-logfile", "-"]
