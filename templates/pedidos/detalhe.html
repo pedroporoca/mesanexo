@@ -88,7 +88,7 @@
       </div>
       {% if perms.pedidos.add_itempedido and pedido.status == 'ABERTO' %}
       <button type="button" class="btn btn-primary btn-sm"
-        onclick="document.getElementById('modal-add-item').style.display='flex'">
+        onclick="abrirModalAddItem()">
         + Adicionar ao Pedido
       </button>
       {% endif %}
@@ -224,17 +224,17 @@
       </div>
 
       <div class="settlement-badge-box">
-        {% if saldo <= 0 and total> 0 %}
-          <span class="settlement-pill pill-settled">
-            <span class="status-dot dot-free"></span> Saldo Liquidado
-          </span>
-          {% elif saldo > 0 %}
-          <span class="settlement-pill pill-unsettled">
-            Saldo Restante: <strong>R$ {{ saldo|floatformat:2 }}</strong>
-          </span>
-          {% else %}
-          <span class="settlement-pill pill-settled">Sem consumo registrado</span>
-          {% endif %}
+        {% if saldo <= 0 and total > 0 %}
+        <span class="settlement-pill pill-settled">
+          <span class="status-dot dot-free"></span> Saldo Liquidado
+        </span>
+        {% elif saldo > 0 %}
+        <span class="settlement-pill pill-unsettled">
+          Saldo Restante: <strong>R$ {{ saldo|floatformat:2 }}</strong>
+        </span>
+        {% else %}
+        <span class="settlement-pill pill-settled">Sem consumo registrado</span>
+        {% endif %}
       </div>
 
       {% if perms.pedidos.fechar_pedido and pedido.status == 'ABERTO' %}
