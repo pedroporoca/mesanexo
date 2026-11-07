@@ -1,0 +1,56 @@
+name: CI/CD - Test & Deploy to VPS
+
+on:
+  push:
+    branches:
+      - main  # ou a branch principal que você usa em produção
+
+jobs:
+  test:
+    name: Run Unit Tests
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout Code
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Install Dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r requirements.txt
+
+      - name: Run Tests
+        env:
+          DEBUG: "True"
+          DATABASE_URL: "sqlite:///:memory:"
+          SECRET_KEY: "ci-test-key"
+          ALLOWED_HOSTS: "localhost,127.0.0.1"
+        run: |
+          python manage.py test --settings=config.test_settings
+
+  deploy:
+    name: Deploy to VPS
+    needs: test
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Execute Deploy Commands via SSH
+        uses: appleboy/ssh-action@v1.0.3
+        with:
+          host: ${{ secrets.VPS_HOST }}
+          username: ${{ secrets.VPS_USER }}
+          key: ${{ secrets.VPS_SSH_KEY }}
+          port: ${{ secrets.VPS_PORT || 22 }}
+          script: |
+            set -e
+            echo "🚀 Iniciando deploy na VPS..."
+            cd /opt/mesanexo
+            git pull origin main
+            docker compose up -d --build
+            docker image prune -f
+            echo "✅ Deploy concluído com sucesso!"
