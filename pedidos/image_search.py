@@ -4,12 +4,11 @@ Utiliza motor de busca com enriquecimento semântico gastronômico (focado em be
 cervejas, drinks, porções e pratos comerciais), com múltiplos fallbacks resilientes.
 """
 
-import html
 import json
 import logging
-import re
 
 import requests
+from bs4 import BeautifulSoup
 
 logger = logging.getLogger(__name__)
 
@@ -146,13 +145,17 @@ def buscar_imagens_web(termo: str, limite: int = 6) -> list[dict]:
     try:
         response = requests.get(url, params=params, headers=headers, timeout=5)
         response.raise_for_status()
-        content = response.text
+        soup = BeautifulSoup(response.text, "html.parser")
 
         # Extrai blocos de metadados das imagens
-        blocos = re.findall(r'm=\"({[^\"]+})\"', content)
-        for bloco in blocos:
+        for elemento in soup.find_all(attrs={"m": True}):
+            bloco = elemento.get("m")
+            if not isinstance(bloco, str) or not bloco.strip().startswith("{"):
+                continue
             try:
-                dados = json.loads(html.unescape(bloco))
+                dados = json.loads(bloco)
+                if not isinstance(dados, dict):
+                    continue
                 thumb = dados.get("turl")
                 full_url = dados.get("murl")
                 # Limpa caracteres de formatação e highlights

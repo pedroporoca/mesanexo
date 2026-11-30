@@ -262,6 +262,38 @@ class ApiProdutoImagemTests(TestCase):
         # Aceita fotos comerciais e de produtos
         self.assertTrue(_item_valido("Cerveja Brahma Chopp Lata 350ml", "https://site.com/foto.jpg"))
 
+    def test_buscar_imagens_web_parsing_beautifulsoup(self):
+        from unittest.mock import Mock, patch
+
+        from pedidos.image_search import buscar_imagens_web
+
+        html_simulado = """
+        <html>
+            <body>
+                <a class="iusc" m="{&quot;turl&quot;:&quot;https://tse1.mm.bing.net/th?id=1&quot;,&quot;murl&quot;:&quot;https://site.com/heineken.jpg&quot;,&quot;t&quot;:&quot;\ue000Cerveja Heineken\ue001 Long Neck&quot;}"></a>
+                <a class="iusc" m='{"turl":"https://tse1.mm.bing.net/th?id=2","murl":"https://canva.com/template.jpg","t":"Template Cerveja"}'></a>
+                <a class="iusc" m="{json invalido"></a>
+                <div m="nao-eh-json"></div>
+                <a class="iusc" m='{"turl":"https://tse1.mm.bing.net/th?id=3","murl":"https://site.com/chope.jpg","desc":"Chope Gelado"}'></a>
+                <a class="iusc" m='{"turl":"https://tse1.mm.bing.net/th?id=4","murl":"https://site.com/extra.jpg","t":"Extra acima do limite"}'></a>
+            </body>
+        </html>
+        """
+        mock_response = Mock()
+        mock_response.text = html_simulado
+        mock_response.raise_for_status.return_value = None
+
+        with patch("pedidos.image_search.requests.get", return_value=mock_response):
+            resultados = buscar_imagens_web("Heineken", limite=2)
+
+        self.assertEqual(len(resultados), 2)
+        self.assertEqual(resultados[0]["title"], "Cerveja Heineken Long Neck")
+        self.assertEqual(resultados[0]["thumb"], "https://tse1.mm.bing.net/th?id=1")
+        self.assertEqual(resultados[0]["url"], "https://site.com/heineken.jpg")
+        self.assertEqual(resultados[0]["fonte"], "Busca Comercial Web")
+        self.assertEqual(resultados[1]["title"], "Chope Gelado")
+        self.assertEqual(resultados[1]["url"], "https://site.com/chope.jpg")
+
     def test_api_criar_produto_com_busca_automatica(self):
         self.client.force_login(self.admin)
         url = reverse("api-produto-list")
