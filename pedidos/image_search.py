@@ -8,8 +8,8 @@ import html
 import json
 import logging
 import re
-import urllib.parse
-import urllib.request
+
+import requests
 
 logger = logging.getLogger(__name__)
 
@@ -132,19 +132,21 @@ def buscar_imagens_web(termo: str, limite: int = 6) -> list[dict]:
     e filtros rigorosos de qualidade. Retorna lista com thumbnails e URLs de alta qualidade.
     """
     query_otimizada = otimizar_consulta_gastronomica(termo)
-    url = "https://www.bing.com/images/search?q=" + urllib.parse.quote(query_otimizada) + "&FORM=HDRSC2"
-    req = urllib.request.Request(
-        url,
-        headers={
-            "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
-            "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8",
-        },
-    )
+    url = "https://www.bing.com/images/search"
+    params = {
+        "q": query_otimizada,
+        "FORM": "HDRSC2",
+    }
+    headers = {
+        "User-Agent": "Mozilla/5.0 (X11; Linux x86_64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36",
+        "Accept-Language": "pt-BR,pt;q=0.9,en-US;q=0.8",
+    }
 
     resultados = []
     try:
-        with urllib.request.urlopen(req, timeout=5) as response:
-            content = response.read().decode("utf-8", errors="ignore")
+        response = requests.get(url, params=params, headers=headers, timeout=5)
+        response.raise_for_status()
+        content = response.text
 
         # Extrai blocos de metadados das imagens
         blocos = re.findall(r'm=\"({[^\"]+})\"', content)
@@ -171,8 +173,10 @@ def buscar_imagens_web(termo: str, limite: int = 6) -> list[dict]:
             except Exception:
                 continue
 
-    except Exception as exc:
+    except requests.RequestException as exc:
         logger.warning("Falha na busca web para '%s': %s", termo, exc)
+    except Exception as exc:
+        logger.warning("Erro inesperado na busca web para '%s': %s", termo, exc)
 
     return resultados
 
@@ -193,48 +197,47 @@ def buscar_imagens_wikimedia(termo: str, limite: int = 6) -> list[dict]:
         "iiurlwidth": 400,
         "format": "json",
     }
-
-    url = "https://commons.wikimedia.org/w/api.php?" + urllib.parse.urlencode(params)
-    req = urllib.request.Request(
-        url,
-        headers={"User-Agent": "MesaNexo/1.0 (bar-management-app; contact@mesanexo.local)"},
-    )
+    url = "https://commons.wikimedia.org/w/api.php"
+    headers = {"User-Agent": "MesaNexo/1.0 (bar-management-app; contact@mesanexo.local)"}
 
     resultados = []
     extensoes = (".jpg", ".jpeg", ".png", ".webp")
 
     try:
-        with urllib.request.urlopen(req, timeout=4) as response:
-            data = json.loads(response.read().decode("utf-8"))
-            pages = data.get("query", {}).get("pages", {})
+        response = requests.get(url, params=params, headers=headers, timeout=4)
+        response.raise_for_status()
+        data = response.json()
+        pages = data.get("query", {}).get("pages", {})
 
-            for pagina in pages.values():
-                titulo = pagina.get("title", "")
-                if not any(titulo.lower().endswith(ext) for ext in extensoes):
-                    continue
+        for pagina in pages.values():
+            titulo = pagina.get("title", "")
+            if not any(titulo.lower().endswith(ext) for ext in extensoes):
+                continue
 
-                infos = pagina.get("imageinfo", [])
-                if not infos:
-                    continue
+            infos = pagina.get("imageinfo", [])
+            if not infos:
+                continue
 
-                thumb = infos[0].get("thumburl") or infos[0].get("url")
-                full_url = infos[0].get("url") or thumb
+            thumb = infos[0].get("thumburl") or infos[0].get("url")
+            full_url = infos[0].get("url") or thumb
 
-                if thumb:
-                    titulo_limpo = titulo.replace("File:", "").replace(".jpg", "").replace(".png", "")
-                    if _item_valido(titulo_limpo, full_url):
-                        resultados.append({
-                            "title": titulo_limpo[:75],
-                            "thumb": thumb,
-                            "url": full_url,
-                            "fonte": "Wikimedia Commons",
-                        })
+            if thumb:
+                titulo_limpo = titulo.replace("File:", "").replace(".jpg", "").replace(".png", "")
+                if _item_valido(titulo_limpo, full_url):
+                    resultados.append({
+                        "title": titulo_limpo[:75],
+                        "thumb": thumb,
+                        "url": full_url,
+                        "fonte": "Wikimedia Commons",
+                    })
 
-                if len(resultados) >= limite:
-                    break
+            if len(resultados) >= limite:
+                break
 
-    except Exception as exc:
+    except requests.RequestException as exc:
         logger.warning("Falha no fallback do Wikimedia Commons: %s", exc)
+    except Exception as exc:
+        logger.warning("Erro inesperado no Wikimedia Commons: %s", exc)
 
     return resultados
 
