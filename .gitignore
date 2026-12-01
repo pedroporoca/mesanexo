@@ -9,6 +9,7 @@ venv/
 dados-sqlite.json
 media/
 staticfiles/
+rpa/evidencias/
 __pycache__/
 *.py[cod]
 .vscode
