@@ -1,18 +1,19 @@
 {% extends 'base.html' %}
-{% block title %}Relatório de Faturamento & Caixa · MesaNexo{% endblock %}
+{% block title %}Relatório de Faturamento &amp; Caixa · MesaNexo{% endblock %}
 {% block content %}
 <div class="page-header">
   <div class="header-titles">
-    <h1 class="page-title">Relatório Financeiro & Faturamento</h1>
-    <p class="page-subtitle">Acompanhe faturamento por período (semana, mês, ano), histórico por dia e diário de caixa.</p>
+    <span class="page-eyebrow">Financeiro</span>
+    <h1 class="page-title">Relatório Financeiro &amp; Caixa</h1>
+    <p class="page-subtitle">Acompanhe o faturamento por período (semana, mês, ano), histórico diário e fechamento por método.</p>
   </div>
 
   <div class="header-actions">
     <form method="get" action="{% url 'relatorio' %}" class="date-filter-bar">
-      <label for="input-data-relatorio" style="font-size: 0.82rem; font-weight: 600; color: #475569;">Dia Selecionado:</label>
+      <label for="input-data-relatorio" style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted);">Dia:</label>
       <input type="date" name="data" id="input-data-relatorio" value="{{ data|date:'Y-m-d' }}" class="form-control-date" onchange="this.form.submit()">
       {% if not eh_hoje %}
-        <a href="{% url 'relatorio' %}" class="btn btn-secondary btn-sm" style="font-size: 0.8rem;">Voltar para Hoje</a>
+        <a href="{% url 'relatorio' %}" class="btn btn-secondary btn-sm">Voltar para Hoje</a>
       {% else %}
         <span class="date-badge">Hoje ({{ data|date:"d M" }})</span>
       {% endif %}
@@ -20,54 +21,60 @@
   </div>
 </div>
 
-<!-- BLOCO 1: FATURAMENTO CONSOLIDADO POR PERÍODO (SEMANA, MÊS, ANO) -->
-<div style="margin-bottom: 1.5rem;">
-  <div style="display: flex; align-items: center; justify-content: space-between; margin-bottom: 0.75rem;">
-    <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin: 0; display: flex; align-items: center; gap: 0.5rem;">
-      📈 Faturamento Acumulado por Período
+<!-- BLOCO 1: FATURAMENTO CONSOLIDADO POR PERÍODO -->
+<div style="margin-bottom: 1.75rem;">
+  <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.5rem; margin-bottom: 0.85rem;">
+    <h2 class="section-title">
+      <svg class="icon text-royal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="23 6 13.5 15.5 8.5 10.5 1 18"/>
+        <polyline points="17 6 23 6 23 12"/>
+      </svg>
+      Faturamento Acumulado por Período
     </h2>
-    <span style="font-size: 0.8rem; color: var(--text-muted);">Acesso Restrito: Gerência & Administração</span>
+    <span style="font-size: 0.8rem; color: var(--text-muted); font-weight: 600;">Acesso Restrito: Gerência &amp; Administração</span>
   </div>
 
   <div class="kpi-grid" style="grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));">
-    <!-- Card Faturamento Dia Selecionado -->
     <div class="kpi-card {% if eh_hoje %}kpi-card-highlight{% endif %}">
-      <span class="kpi-label kpi-label-green">FATURAMENTO DO DIA</span>
-      <h2 class="kpi-number kpi-number-green">R$ {{ recebido|floatformat:2 }}</h2>
+      <span class="kpi-label {% if not eh_hoje %}text-royal{% endif %}">Faturamento do Dia</span>
+      <h2 class="kpi-number num">R$ {{ recebido|floatformat:2 }}</h2>
       <span class="kpi-caption">{{ data|date:"d/m/Y" }} ({{ data_extenso|truncatechars:25 }})</span>
     </div>
 
-    <!-- Card Faturamento Semana Atual -->
     <div class="kpi-card">
-      <span class="kpi-label">ESTA SEMANA</span>
-      <h2 class="kpi-number" style="color: #0369a1;">R$ {{ faturamento_semana|floatformat:2 }}</h2>
+      <span class="kpi-label">Esta Semana</span>
+      <h2 class="kpi-number text-royal num">R$ {{ faturamento_semana|floatformat:2 }}</h2>
       <span class="kpi-caption">{{ inicio_semana|date:"d/m" }} até {{ fim_semana|date:"d/m" }}</span>
     </div>
 
-    <!-- Card Faturamento Mês Atual -->
     <div class="kpi-card">
-      <span class="kpi-label">ESTE MÊS ({{ mes_atual_nome|upper }})</span>
-      <h2 class="kpi-number" style="color: #4338ca;">R$ {{ faturamento_mes|floatformat:2 }}</h2>
+      <span class="kpi-label">Este Mês ({{ mes_atual_nome|upper }})</span>
+      <h2 class="kpi-number num" style="color: var(--royal-800);">R$ {{ faturamento_mes|floatformat:2 }}</h2>
       <span class="kpi-caption">Consolidado em {{ mes_atual_nome }}</span>
     </div>
 
-    <!-- Card Faturamento Ano Atual -->
     <div class="kpi-card">
-      <span class="kpi-label">ESTE ANO ({{ ano_atual }})</span>
-      <h2 class="kpi-number" style="color: #0f172a;">R$ {{ faturamento_ano|floatformat:2 }}</h2>
+      <span class="kpi-label">Este Ano ({{ ano_atual }})</span>
+      <h2 class="kpi-number num">R$ {{ faturamento_ano|floatformat:2 }}</h2>
       <span class="kpi-caption">Total acumulado em {{ ano_atual }}</span>
     </div>
   </div>
 </div>
 
-<!-- BLOCO 2: HISTÓRICO COM OS DIAS E FATURAMENTOS DESSES DIAS -->
-<div class="content-card table-section" style="margin-bottom: 1.5rem;">
-  <div class="section-header" style="display: flex; justify-content: space-between; align-items: center;">
+<!-- BLOCO 2: HISTÓRICO DIÁRIO -->
+<div class="content-card table-section" style="margin-bottom: 1.75rem;">
+  <div class="section-header">
     <div>
-      <h2 class="section-title">📅 Histórico de Faturamento por Dia</h2>
-      <p class="section-subtitle" style="margin: 0; font-size: 0.8rem; color: var(--text-muted);">
-        Acompanhe o faturamento diário detalhado e clique no dia para ver o extrato de pedidos e formas de pagamento.
-      </p>
+      <h2 class="section-title">
+        <svg class="icon text-royal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="4" width="18" height="18" rx="2" ry="2"/>
+          <line x1="16" y1="2" x2="16" y2="6"/>
+          <line x1="8" y1="2" x2="8" y2="6"/>
+          <line x1="3" y1="10" x2="21" y2="10"/>
+        </svg>
+        Histórico de Faturamento por Dia
+      </h2>
+      <p class="section-subtitle">Clique em um dia para consultar o extrato detalhado de pagamentos e pedidos.</p>
     </div>
   </div>
 
@@ -75,43 +82,46 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>DATA</th>
-          <th>DIA DA SEMANA</th>
-          <th class="text-center">ATENDIMENTOS</th>
-          <th class="text-right">PIX</th>
-          <th class="text-right">DINHEIRO</th>
-          <th class="text-right">DÉBITO</th>
-          <th class="text-right">CRÉDITO</th>
-          <th class="text-right">TOTAL DO DIA</th>
-          <th class="text-center">AÇÃO</th>
+          <th>Data</th>
+          <th>Dia da Semana</th>
+          <th class="text-center">Atendimentos</th>
+          <th class="text-right">Pix</th>
+          <th class="text-right">Dinheiro</th>
+          <th class="text-right">Débito</th>
+          <th class="text-right">Crédito</th>
+          <th class="text-right">Total do Dia</th>
+          <th class="text-center">Ação</th>
         </tr>
       </thead>
       <tbody>
         {% for dia in historico_dias %}
-          <tr class="{% if dia.data == data %}row-highlight{% endif %}" style="{% if dia.data == data %}background: #f0fdf4; font-weight: 600;{% endif %}">
-            <td class="text-bold">
+          <tr class="{% if dia.data == data %}row-highlight{% endif %}">
+            <td class="text-bold num">
               {{ dia.data|date:"d/m/Y" }}
               {% if dia.data == eh_hoje %}
-                <span class="date-badge" style="margin-left: 0.35rem; font-size: 0.7rem; padding: 0.1rem 0.4rem;">Hoje</span>
+                <span class="date-badge" style="margin-left: 0.35rem; font-size: 0.7rem; padding: 0.12rem 0.5rem;">Hoje</span>
               {% endif %}
             </td>
             <td class="text-muted">{{ dia.dia_semana }}</td>
             <td class="text-center">
-              <span class="stock-badge stock-badge-ok">{{ dia.qtd_vendas }}</span>
+              <span class="stock-badge stock-badge-cat num">{{ dia.qtd_vendas }}</span>
             </td>
-            <td class="text-right" style="color: #0369a1;">R$ {{ dia.pix|floatformat:2 }}</td>
-            <td class="text-right" style="color: #15803d;">R$ {{ dia.dinheiro|floatformat:2 }}</td>
-            <td class="text-right" style="color: #475569;">R$ {{ dia.debito|floatformat:2 }}</td>
-            <td class="text-right" style="color: #475569;">R$ {{ dia.credito|floatformat:2 }}</td>
-            <td class="text-right text-bold" style="font-size: 1.05rem; color: #0f172a;">
+            <td class="text-right text-royal num">R$ {{ dia.pix|floatformat:2 }}</td>
+            <td class="text-right text-success num">R$ {{ dia.dinheiro|floatformat:2 }}</td>
+            <td class="text-right text-muted num">R$ {{ dia.debito|floatformat:2 }}</td>
+            <td class="text-right text-muted num">R$ {{ dia.credito|floatformat:2 }}</td>
+            <td class="text-right text-bold num" style="font-size: 1.02rem;">
               R$ {{ dia.total|floatformat:2 }}
             </td>
             <td class="text-center">
               {% if dia.data == data %}
-                <span style="font-size: 0.8rem; font-weight: 700; color: #15803d;">Visualizando abaixo</span>
+                <span class="badge-status-open">Visualizando</span>
               {% else %}
-                <a href="{% url 'relatorio' %}?data={{ dia.data|date:'Y-m-d' }}" class="btn btn-secondary btn-sm" style="font-size: 0.75rem; padding: 0.25rem 0.6rem;">
-                  Ver Caixa do Dia →
+                <a href="{% url 'relatorio' %}?data={{ dia.data|date:'Y-m-d' }}" class="btn btn-secondary btn-sm">
+                  Ver Caixa
+                  <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                    <polyline points="9 18 15 12 9 6"/>
+                  </svg>
                 </a>
               {% endif %}
             </td>
@@ -127,70 +137,74 @@
 </div>
 
 <!-- BLOCO 3: DETALHAMENTO DE FORMAS DE PAGAMENTO DO DIA SELECIONADO -->
-<div style="margin-bottom: 1.5rem;">
-  <h2 style="font-size: 1.15rem; font-weight: 700; color: var(--text-main); margin-bottom: 0.75rem;">
-    💳 Caixa por Método de Pagamento em {{ data|date:"d/m/Y" }}
+<div style="margin-bottom: 1.75rem;">
+  <h2 class="section-title" style="margin-bottom: 0.85rem;">
+    <svg class="icon text-royal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+      <rect x="2" y="5" width="20" height="14" rx="2"/>
+      <line x1="2" y1="10" x2="22" y2="10"/>
+    </svg>
+    Caixa por Método de Pagamento em {{ data|date:"d/m/Y" }}
   </h2>
   <div class="kpi-grid">
     <div class="kpi-card">
-      <span class="kpi-label">DINHEIRO</span>
-      <h2 class="kpi-number">R$ {{ totais.DINHEIRO|floatformat:2 }}</h2>
+      <span class="kpi-label">Dinheiro</span>
+      <h2 class="kpi-number num">R$ {{ totais.DINHEIRO|floatformat:2 }}</h2>
       <span class="kpi-caption">Caixa em espécie</span>
     </div>
 
     <div class="kpi-card">
-      <span class="kpi-label">PIX</span>
-      <h2 class="kpi-number">R$ {{ totais.PIX|floatformat:2 }}</h2>
+      <span class="kpi-label">Pix</span>
+      <h2 class="kpi-number text-royal num">R$ {{ totais.PIX|floatformat:2 }}</h2>
       <span class="kpi-caption">Transferências instantâneas</span>
     </div>
 
     <div class="kpi-card">
-      <span class="kpi-label">CARTÃO DÉBITO</span>
-      <h2 class="kpi-number">R$ {{ totais.DEBITO|floatformat:2 }}</h2>
+      <span class="kpi-label">Cartão Débito</span>
+      <h2 class="kpi-number num">R$ {{ totais.DEBITO|floatformat:2 }}</h2>
       <span class="kpi-caption">Liquidação imediata</span>
     </div>
 
     <div class="kpi-card">
-      <span class="kpi-label">CARTÃO CRÉDITO</span>
-      <h2 class="kpi-number">R$ {{ totais.CREDITO|floatformat:2 }}</h2>
+      <span class="kpi-label">Cartão Crédito</span>
+      <h2 class="kpi-number num">R$ {{ totais.CREDITO|floatformat:2 }}</h2>
       <span class="kpi-caption">Previsão 30 dias</span>
     </div>
   </div>
 </div>
 
-<!-- BLOCO 4: DIÁRIO DE VENDAS E ENTRADAS DO DIA SELECIONADO -->
+<!-- BLOCO 4: DIÁRIO DE VENDAS E ENTRADAS -->
 <div class="content-card table-section">
   <div class="section-header">
-    <h2 class="section-title">Diário de Vendas e Entradas do Dia ({{ data|date:"d/m/Y" }})</h2>
+    <h2 class="section-title">Diário de Vendas e Entradas ({{ data|date:"d/m/Y" }})</h2>
   </div>
 
   <div class="table-responsive">
     <table class="data-table">
       <thead>
         <tr>
-          <th>HORÁRIO</th>
-          <th>PEDIDO</th>
-          <th>MESA</th>
-          <th>FORMA DE PAGAMENTO</th>
-          <th>STATUS</th>
-          <th class="text-right">VALOR</th>
+          <th>Horário</th>
+          <th>Pedido</th>
+          <th>Mesa</th>
+          <th>Forma de Pagamento</th>
+          <th>Status</th>
+          <th class="text-right">Valor</th>
         </tr>
       </thead>
       <tbody>
         {% for p in pagamentos %}
           <tr>
-            <td class="text-muted">{{ p.registrado_em|date:"H:i" }}</td>
+            <td class="text-muted num">{{ p.registrado_em|date:"H:i" }}</td>
             <td>
-              <a href="{% url 'pedido_detalhe' p.pedido.pk %}" class="table-code-link">
+              <a href="{% url 'pedido_detalhe' p.pedido.pk %}" class="table-code-link num">
                 #{{ p.pedido.pk|stringformat:"03d" }}
               </a>
             </td>
-            <td>{{ p.pedido.mesa.nome_exibicao }}</td>
+            <td class="text-bold">{{ p.pedido.mesa.nome_exibicao }}</td>
             <td>{{ p.get_forma_display }}</td>
             <td>
               <span class="badge-status-paid">Pago</span>
             </td>
-            <td class="text-right text-bold">
+            <td class="text-right text-bold num">
               R$ {{ p.valor|floatformat:2 }}
             </td>
           </tr>
@@ -204,7 +218,7 @@
         <tfoot>
           <tr>
             <td colspan="5" class="total-row-label">Total Consolidado do Dia</td>
-            <td class="text-right total-row-value">R$ {{ recebido|floatformat:2 }}</td>
+            <td class="text-right total-row-value num">R$ {{ recebido|floatformat:2 }}</td>
           </tr>
         </tfoot>
       {% endif %}

@@ -3,12 +3,19 @@
 {% block content %}
 <div class="page-header">
   <div class="header-titles">
-    <h1 class="page-title">Colaboradores & Acessos</h1>
+    <span class="page-eyebrow">Equipe</span>
+    <h1 class="page-title">Colaboradores &amp; Acessos</h1>
     <p class="page-subtitle">Gerencie as contas individuais dos funcionários e seus perfis de permissão.</p>
   </div>
   {% if perms.auth.add_user %}
     <div class="header-actions">
-      <a class="btn btn-primary" href="{% url 'criar_usuario' %}">+ Novo colaborador</a>
+      <a class="btn btn-primary" href="{% url 'criar_usuario' %}">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Novo colaborador
+      </a>
     </div>
   {% endif %}
 </div>
@@ -18,12 +25,12 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>USUÁRIO</th>
-          <th>NOME COMPLETO</th>
-          <th>E-MAIL</th>
-          <th>PERFIL DE ACESSO</th>
-          <th>SITUAÇÃO</th>
-          <th class="text-right">AÇÕES</th>
+          <th>Usuário</th>
+          <th>Nome Completo</th>
+          <th>E-mail</th>
+          <th>Perfil de Acesso</th>
+          <th>Situação</th>
+          <th class="text-right">Ações</th>
         </tr>
       </thead>
       <tbody>
@@ -63,7 +70,7 @@
               {% if perms.auth.change_user %}
                 <div class="table-actions-group">
                   <a class="btn btn-secondary btn-sm" href="{% url 'editar_usuario' conta.pk %}">Editar</a>
-                  <a class="btn btn-secondary btn-sm" href="{% url 'redefinir_senha_usuario' conta.pk %}">Senha</a>
+                  <a class="btn btn-outline btn-sm" href="{% url 'redefinir_senha_usuario' conta.pk %}">Senha</a>
 
                   {% if conta != request.user %}
                     <form action="{% url 'alternar_status_usuario' conta.pk %}" method="post" class="form-inline">
