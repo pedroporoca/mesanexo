@@ -1,6 +1,14 @@
 from decimal import Decimal
 from django.contrib import admin
-from .models import ItemPedido, Mesa, Pagamento, Pedido, Produto
+from .models import (
+    EstacaoImpressao,
+    ItemPedido,
+    Mesa,
+    Pagamento,
+    Pedido,
+    Produto,
+    TrabalhoImpressao,
+)
 from django import forms
 
 admin.site.register(Produto)
@@ -103,3 +111,17 @@ class PedidoAdmin(admin.ModelAdmin):
         if obj and obj.status == obj.Status.FECHADO:
             return False
         return super().has_delete_permission(request, obj)
+
+
+@admin.register(EstacaoImpressao)
+class EstacaoImpressaoAdmin(admin.ModelAdmin):
+    list_display = ("nome", "ativa", "largura_colunas", "nome_impressora_local", "ultimo_contato")
+    readonly_fields = ("ultimo_contato", "criado_em")
+
+
+@admin.register(TrabalhoImpressao)
+class TrabalhoImpressaoAdmin(admin.ModelAdmin):
+    list_display = ("id", "tipo", "pedido", "estacao", "status", "solicitado_por", "tentativas", "criado_em")
+    list_filter = ("status", "tipo", "estacao")
+    readonly_fields = ("criado_em", "iniciado_em", "concluido_em")
+

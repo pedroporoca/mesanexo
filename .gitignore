@@ -13,3 +13,5 @@ rpa/evidencias/
 __pycache__/
 *.py[cod]
 .vscode
+agente_impressao/config.ini
+agente_impressao/*.log

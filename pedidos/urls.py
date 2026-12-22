@@ -22,8 +22,21 @@ urlpatterns = [
     path("pedidos/<int:pedido_id>/itens/<int:item_id>/quantidade/", views.alterar_quantidade_item, name="alterar_quantidade_item"),
     path("pedidos/<int:pedido_id>/imprimir-cozinha/", views.imprimir_cozinha, name="imprimir_cozinha"),
     path("pedidos/<int:pedido_id>/imprimir-conta/", views.imprimir_conta, name="imprimir_conta"),
+    path("pedidos/<int:pedido_id>/enfileirar-cozinha/", views.enfileirar_cozinha, name="enfileirar_cozinha"),
+    path("pedidos/<int:pedido_id>/enfileirar-conta/", views.enfileirar_conta, name="enfileirar_conta"),
     path("pedidos/<int:pedido_id>/pagamentos/", views.registrar_pagamento, name="registrar_pagamento"),
     path("pedidos/<int:pedido_id>/fechar/", views.fechar_pedido, name="fechar_pedido"),
+
+    # Impressora / Fila de Impressão Remota
+    path("impressao/", views.painel_impressao, name="painel_impressao"),
+    path("impressao/configurar/", views.configurar_estacao_impressao, name="configurar_estacao_impressao"),
+    path("impressao/gerar-token/", views.regenerar_token_estacao, name="regenerar_token_estacao"),
+    path("impressao/teste/", views.testar_impressao, name="testar_impressao"),
+    path(
+        "impressao/trabalhos/<int:trabalho_id>/reenviar/",
+        views.reenviar_trabalho_impressao,
+        name="reenviar_trabalho_impressao",
+    ),
 
     # Produtos & Categorias
     path("produtos/", views.produtos, name="produtos"),
