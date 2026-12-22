@@ -15,8 +15,10 @@ from ctypes import wintypes
 import json
 import logging
 from logging.handlers import RotatingFileHandler
+import os
 from pathlib import Path
 import ssl
+import subprocess
 import sys
 import textwrap
 import time
@@ -73,6 +75,108 @@ def configurar_log(caminho_log=LOG_PADRAO, silencioso=False):
         logger.addHandler(console)
 
     return logger
+
+
+def _garantir_instancia_unica():
+    """
+    No Windows, usa um Mutex nomeado para garantir que apenas uma cópia do agente
+    fique rodando em segundo plano (evita instâncias duplicadas).
+    """
+    if sys.platform != "win32":
+        return None
+    ERROR_ALREADY_EXISTS = 183
+    kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
+    kernel32.CreateMutexW.argtypes = [ctypes.c_void_p, wintypes.BOOL, wintypes.LPCWSTR]
+    kernel32.CreateMutexW.restype = wintypes.HANDLE
+    mutex = kernel32.CreateMutexW(None, False, "Local\\MesaNexoAgenteImpressaoMutex")
+    if ctypes.get_last_error() == ERROR_ALREADY_EXISTS:
+        return False
+    return mutex
+
+
+NOME_REGISTRO_RUN = "MesaNexoAgenteImpressao"
+CHAVE_REGISTRO_RUN = r"Software\Microsoft\Windows\CurrentVersion\Run"
+
+
+def _desbloquear_arquivos_zona(pasta):
+    """Remove o atributo Zone.Identifier (arquivos baixados da internet) para evitar alertas do Windows."""
+    if sys.platform != "win32":
+        return
+    for item in Path(pasta).iterdir():
+        if not item.is_file():
+            continue
+        ads = f"{item}:Zone.Identifier"
+        try:
+            if os.path.exists(ads):
+                os.remove(ads)
+        except OSError:
+            pass
+
+
+def _remover_atalho_antigo_startup():
+    """Remove o atalho .lnk antigo da pasta Inicializar (que chamava .vbs e disparava alerta de segurança)."""
+    appdata = os.environ.get("APPDATA", "")
+    if not appdata:
+        return
+    atalho = Path(appdata) / "Microsoft" / "Windows" / "Start Menu" / "Programs" / "Startup" / "MesaNexo-AgenteImpressao.lnk"
+    try:
+        if atalho.exists():
+            atalho.unlink()
+    except OSError:
+        pass
+
+
+def instalar_inicializacao_windows():
+    """
+    Registra o agente diretamente em HKCU\\...\\Run executando pythonw.exe (sem .vbs,
+    sem janela preta e sem pedir permissão/UAC ao ligar o Windows).
+    """
+    if sys.platform != "win32":
+        raise RuntimeError("A inicialização automática é suportada apenas no Windows.")
+
+    import winreg
+
+    if not CONFIG_PADRAO.exists():
+        raise FileNotFoundError(
+            f"Crie primeiro o arquivo {CONFIG_PADRAO} com servidor_url e token do painel MesaNexo."
+        )
+
+    _desbloquear_arquivos_zona(BASE_DIR)
+    _remover_atalho_antigo_startup()
+
+    py_dir = Path(sys.executable).resolve().parent
+    pythonw = py_dir / "pythonw.exe"
+    executavel = str(pythonw if pythonw.exists() else Path(sys.executable).resolve())
+    script = str(Path(__file__).resolve())
+    comando = f'"{executavel}" "{script}" --silencioso'
+
+    with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CHAVE_REGISTRO_RUN, 0, winreg.KEY_SET_VALUE) as chave:
+        winreg.SetValueEx(chave, NOME_REGISTRO_RUN, 0, winreg.REG_SZ, comando)
+
+    DETACHED_PROCESS = 0x00000008
+    CREATE_NO_WINDOW = 0x08000000
+    subprocess.Popen(
+        [executavel, script, "--silencioso"],
+        cwd=str(BASE_DIR),
+        creationflags=DETACHED_PROCESS | CREATE_NO_WINDOW,
+        close_fds=True,
+    )
+    return comando
+
+
+def remover_inicializacao_windows():
+    """Remove o registro de inicialização automática do Windows e eventual atalho antigo."""
+    if sys.platform != "win32":
+        raise RuntimeError("A remoção da inicialização automática é suportada apenas no Windows.")
+
+    import winreg
+
+    _remover_atalho_antigo_startup()
+    try:
+        with winreg.OpenKey(winreg.HKEY_CURRENT_USER, CHAVE_REGISTRO_RUN, 0, winreg.KEY_SET_VALUE) as chave:
+            winreg.DeleteValue(chave, NOME_REGISTRO_RUN)
+    except FileNotFoundError:
+        pass
 
 
 # ==============================================================================
@@ -586,9 +690,32 @@ def main():
     parser.add_argument("--teste-local", action="store_true", help="Imprime um cupom de teste local direto na USB")
     parser.add_argument("--uma-vez", action="store_true", help="Executa apenas 1 consulta ao servidor e encerra")
     parser.add_argument("--silencioso", action="store_true", help="Registra logs apenas em arquivo")
+    parser.add_argument(
+        "--instalar-windows",
+        action="store_true",
+        help="Registra inicialização silenciosa no Windows (sem avisos de segurança) e inicia o agente",
+    )
+    parser.add_argument(
+        "--remover-windows",
+        action="store_true",
+        help="Remove a inicialização automática do Windows",
+    )
     args = parser.parse_args()
 
     logger = configurar_log(silencioso=args.silencioso)
+
+    if args.instalar_windows:
+        comando = instalar_inicializacao_windows()
+        print("[OK] Inicialização automática silenciosa instalada com sucesso!")
+        print(f"     Comando registrado: {comando}")
+        print("\nO agente já foi iniciado em segundo plano e iniciará sozinho ao ligar o Windows,")
+        print("sem janela preta e sem pedir nenhuma permissão.")
+        return
+
+    if args.remover_windows:
+        remover_inicializacao_windows()
+        print("[OK] Inicialização automática removida do Windows.")
+        return
 
     if args.listar_impressoras:
         instaladas = listar_impressoras_windows()
@@ -633,6 +760,14 @@ def main():
 
     config = carregar_configuracao(args.config)
     impressora = resolver_impressora(config["nome_impressora"])
+
+    mutex = None
+    if not args.uma_vez:
+        mutex = _garantir_instancia_unica()
+        if mutex is False:
+            logger.info("Já existe uma instância do Agente MesaNexo rodando em segundo plano. Encerrando duplicata.")
+            return
+
     ssl_context = criar_contexto_ssl(
         verificar_ssl=config["verificar_ssl"],
         ca_bundle=config["ca_bundle"],
