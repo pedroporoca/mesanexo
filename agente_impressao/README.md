@@ -37,12 +37,14 @@ Execute `iniciar_agente.bat` (clique duas vezes).
 - Atualize a tela **Impressora** no MesaNexo: o status ficará **🟢 Agente Online**.
 - Clique em **🖨️ Enviar Impressão de Teste** no sistema (ou teste pelo celular em qualquer pedido). O cupom sairá na hora!
 
-### 4. Deixe rodando automático ao ligar o Windows (invisível)
+### 4. Deixe rodando automático ao ligar o Windows (invisível e sem pedir permissão)
 Depois de confirmar que o teste saiu certinho:
 1. Feche a janela preta do `iniciar_agente.bat`.
 2. Execute **`instalar_inicializacao_windows.bat`** (clique duas vezes).
 
-Pronto! O agente agora roda invisível em segundo plano e inicia automaticamente sempre que o notebook ligar.
+Ele registra o `pythonw.exe` diretamente na inicialização do Windows (`HKCU\...\Run`), remove bloqueios de arquivos baixados e **não exibe nenhum aviso de segurança nem janela preta** quando o notebook ligar — ideal para operadores que não precisam mexer em nada no PC.
+
+Para desinstalar a inicialização automática no futuro, execute **`remover_inicializacao_windows.bat`**.
 
 ---
 
