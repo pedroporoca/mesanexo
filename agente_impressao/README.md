@@ -48,6 +48,8 @@ Pronto! O agente agora roda invisível em segundo plano e inicia automaticamente
 
 ## Solução Rápida de Problemas
 
+- **Erro `SSL: CERTIFICATE_VERIFY_FAILED` no Windows?**
+  - Instale os certificados atualizados com `pip install certifi` no notebook, ou adicione `verificar_ssl = false` na seção `[mesanexo]` do `config.ini`.
 - **Acentos saíram estranhos na Elgin i7?**
   - No `config.ini`, troque `encoding = cp860` para `encoding = cp850` (ou `encoding = ascii` para imprimir sem acentos).
 - **O cupom cortou muito perto da última linha na serrilha?**

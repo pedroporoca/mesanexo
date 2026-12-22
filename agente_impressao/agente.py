@@ -16,6 +16,7 @@ import json
 import logging
 from logging.handlers import RotatingFileHandler
 from pathlib import Path
+import ssl
 import sys
 import textwrap
 import time
@@ -454,6 +455,8 @@ def carregar_configuracao(caminho=CONFIG_PADRAO):
     servidor_url = cfg.get("mesanexo", "servidor_url", fallback="").strip().rstrip("/")
     token = cfg.get("mesanexo", "token", fallback="").strip()
     intervalo = cfg.getfloat("mesanexo", "intervalo_segundos", fallback=1.5)
+    verificar_ssl = cfg.getboolean("mesanexo", "verificar_ssl", fallback=True)
+    ca_bundle = cfg.get("mesanexo", "ca_bundle", fallback="").strip()
 
     nome_impressora = cfg.get("impressora", "nome", fallback="").strip()
     encoding = cfg.get("impressora", "encoding", fallback="cp860").strip().lower()
@@ -467,6 +470,8 @@ def carregar_configuracao(caminho=CONFIG_PADRAO):
         "servidor_url": servidor_url,
         "token": token,
         "intervalo": max(0.5, intervalo),
+        "verificar_ssl": verificar_ssl,
+        "ca_bundle": ca_bundle,
         "nome_impressora": nome_impressora,
         "encoding": encoding,
         "avanco_linhas": avanco_linhas,
@@ -474,7 +479,30 @@ def carregar_configuracao(caminho=CONFIG_PADRAO):
     }
 
 
-def _http_post_json(url, token, body_dict, timeout=10):
+def criar_contexto_ssl(verificar_ssl=True, ca_bundle=""):
+    """
+    Cria o contexto TLS para o agente no Windows:
+    - Por padrão usa os certificados do Windows + certifi (se instalado).
+    - Permite apontar um arquivo CA customizado em 'ca_bundle'.
+    - Permite 'verificar_ssl = false' no config.ini caso o Windows/antivírus
+      ou cadeia intermediária do servidor cause CERTIFICATE_VERIFY_FAILED.
+    """
+    if not verificar_ssl:
+        return ssl._create_unverified_context()
+
+    if ca_bundle:
+        return ssl.create_default_context(cafile=ca_bundle)
+
+    ctx = ssl.create_default_context()
+    try:
+        import certifi
+        ctx.load_verify_locations(cafile=certifi.where())
+    except Exception:
+        pass
+    return ctx
+
+
+def _http_post_json(url, token, body_dict, timeout=10, ssl_context=None):
     dados = json.dumps(body_dict).encode("utf-8")
     req = urllib.request.Request(
         url,
@@ -487,18 +515,25 @@ def _http_post_json(url, token, body_dict, timeout=10):
             "User-Agent": "MesaNexo-PrintAgent/1.0",
         },
     )
-    with urllib.request.urlopen(req, timeout=timeout) as resp:
+    with urllib.request.urlopen(req, timeout=timeout, context=ssl_context) as resp:
         raw = resp.read().decode("utf-8")
         return json.loads(raw) if raw else {}
 
 
-def executar_ciclo(config, nome_impressora, logger):
+def executar_ciclo(config, nome_impressora, logger, ssl_context=None):
     """Consulta o servidor uma vez, imprime se houver trabalho e confirma o resultado."""
+    if ssl_context is None:
+        ssl_context = criar_contexto_ssl(
+            verificar_ssl=config.get("verificar_ssl", True),
+            ca_bundle=config.get("ca_bundle", ""),
+        )
+
     url_proximo = f"{config['servidor_url']}/api/impressao/proximo/"
     resposta = _http_post_json(
         url_proximo,
         config["token"],
         {"impressora": nome_impressora},
+        ssl_context=ssl_context,
     )
 
     trabalho = resposta.get("trabalho")
@@ -536,6 +571,7 @@ def executar_ciclo(config, nome_impressora, logger):
                 "erro": erro_msg,
                 "impressora": nome_impressora,
             },
+            ssl_context=ssl_context,
         )
     except Exception as exc:
         logger.warning("Não foi possível confirmar trabalho #%s no servidor: %s", trabalho_id, exc)
@@ -597,22 +633,31 @@ def main():
 
     config = carregar_configuracao(args.config)
     impressora = resolver_impressora(config["nome_impressora"])
+    ssl_context = criar_contexto_ssl(
+        verificar_ssl=config["verificar_ssl"],
+        ca_bundle=config["ca_bundle"],
+    )
 
     logger.info("====================================================")
     logger.info("Agente de Impressão MesaNexo iniciado!")
     logger.info("Servidor: %s", config["servidor_url"])
     logger.info("Impressora selecionada: %s", impressora)
-    logger.info("Intervalo de consulta: %.1fs | Encoding: %s", config["intervalo"], config["encoding"])
+    logger.info(
+        "Intervalo de consulta: %.1fs | Encoding: %s | Verificar SSL: %s",
+        config["intervalo"],
+        config["encoding"],
+        "sim" if config["verificar_ssl"] else "não",
+    )
     logger.info("====================================================")
 
     if args.uma_vez:
-        executar_ciclo(config, impressora, logger)
+        executar_ciclo(config, impressora, logger, ssl_context=ssl_context)
         return
 
     falhas_consecutivas = 0
     while True:
         try:
-            imprimiu = executar_ciclo(config, impressora, logger)
+            imprimiu = executar_ciclo(config, impressora, logger, ssl_context=ssl_context)
             if falhas_consecutivas > 0:
                 logger.info("Conexão com o servidor MesaNexo restabelecida!")
             falhas_consecutivas = 0
@@ -630,6 +675,11 @@ def main():
             falhas_consecutivas += 1
             if falhas_consecutivas in (1, 5) or falhas_consecutivas % 20 == 0:
                 logger.warning("Falha temporária de conexão (tentativa %s): %s", falhas_consecutivas, exc)
+                if "CERTIFICATE_VERIFY_FAILED" in str(exc):
+                    logger.warning(
+                        "Dica SSL Windows: execute 'pip install certifi' ou adicione 'verificar_ssl = false' "
+                        "na seção [mesanexo] do config.ini."
+                    )
             time.sleep(min(10, 2 * falhas_consecutivas))
 
 
