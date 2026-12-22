@@ -8,6 +8,10 @@ token = COLE_AQUI_O_TOKEN_DO_PAINEL_MESANEXO
 # Tempo em segundos entre cada consulta à fila (1.5s = quase instantâneo)
 intervalo_segundos = 1.5
 
+# Se der erro SSL (CERTIFICATE_VERIFY_FAILED) no Windows, instale 'pip install certifi'
+# ou mude para false abaixo:
+verificar_ssl = true
+
 [impressora]
 # Deixe vazio para detectar automaticamente a Elgin i7 (ou a impressora padrão do Windows).
 # Se quiser fixar o nome exato, rode: python agente.py --listar-impressoras
