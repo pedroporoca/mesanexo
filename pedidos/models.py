@@ -1,8 +1,11 @@
-from django.db import models
+from datetime import timedelta
 from decimal import Decimal
+import secrets
+
+from django.conf import settings
 from django.core.validators import MinValueValidator
+from django.db import models
 from django.utils import timezone
-# Create your models here.
 
 class CategoriaProduto(models.Model):
     nome = models.CharField(max_length=60, unique=True, verbose_name="Nome da categoria")
@@ -176,5 +179,122 @@ class Pagamento(models.Model):
 
     def __str__(self):
         return f"{self.get_forma_display()} - R$ {self.valor}"
+
+
+def gerar_token_estacao():
+    return secrets.token_urlsafe(32)
+
+
+class EstacaoImpressao(models.Model):
+    class LarguraPapel(models.IntegerChoices):
+        MM58 = 32, "58mm (32 colunas)"
+        MM80 = 48, "80mm (48 colunas)"
+
+    nome = models.CharField(
+        max_length=80,
+        default="Impressora Principal",
+        verbose_name="Nome da estação",
+    )
+    token = models.CharField(
+        max_length=64,
+        unique=True,
+        default=gerar_token_estacao,
+        verbose_name="Token de autenticação",
+    )
+    ativa = models.BooleanField(default=True, verbose_name="Estação ativa")
+    largura_colunas = models.PositiveSmallIntegerField(
+        choices=LarguraPapel.choices,
+        default=LarguraPapel.MM80,
+        verbose_name="Largura do papel",
+    )
+    nome_impressora_local = models.CharField(
+        max_length=150,
+        blank=True,
+        default="",
+        verbose_name="Impressora detectada no notebook",
+    )
+    ultimo_contato = models.DateTimeField(
+        null=True,
+        blank=True,
+        verbose_name="Último contato do agente",
+    )
+    criado_em = models.DateTimeField(auto_now_add=True)
+
+    class Meta:
+        verbose_name = "Estação de Impressão"
+        verbose_name_plural = "Estações de Impressão"
+        ordering = ["id"]
+
+    @property
+    def online(self):
+        if not self.ultimo_contato:
+            return False
+        return (timezone.now() - self.ultimo_contato) <= timedelta(seconds=30)
+
+    def __str__(self):
+        return self.nome
+
+
+class TrabalhoImpressao(models.Model):
+    class Tipo(models.TextChoices):
+        COZINHA = "COZINHA", "Comanda Cozinha / Bar"
+        CONTA = "CONTA", "Conferência de Conta"
+        TESTE = "TESTE", "Teste de Impressão"
+
+    class Status(models.TextChoices):
+        PENDENTE = "PENDENTE", "Pendente"
+        IMPRIMINDO = "IMPRIMINDO", "Imprimindo"
+        IMPRESSO = "IMPRESSO", "Impresso"
+        ERRO = "ERRO", "Erro"
+
+    estacao = models.ForeignKey(
+        EstacaoImpressao,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="trabalhos",
+        verbose_name="Estação de impressão",
+    )
+    pedido = models.ForeignKey(
+        Pedido,
+        on_delete=models.CASCADE,
+        null=True,
+        blank=True,
+        related_name="trabalhos_impressao",
+        verbose_name="Pedido",
+    )
+    tipo = models.CharField(max_length=15, choices=Tipo.choices, verbose_name="Tipo")
+    status = models.CharField(
+        max_length=15,
+        choices=Status.choices,
+        default=Status.PENDENTE,
+        db_index=True,
+        verbose_name="Status",
+    )
+    solicitado_por = models.ForeignKey(
+        settings.AUTH_USER_MODEL,
+        on_delete=models.SET_NULL,
+        null=True,
+        blank=True,
+        related_name="trabalhos_impressao",
+        verbose_name="Solicitado por",
+    )
+    reimpressao = models.BooleanField(default=False, verbose_name="Segunda via / reimpressão")
+    payload = models.JSONField(default=dict, verbose_name="Dados do cupom")
+    tentativas = models.PositiveSmallIntegerField(default=0, verbose_name="Tentativas")
+    erro_mensagem = models.TextField(blank=True, default="", verbose_name="Detalhes do erro")
+    criado_em = models.DateTimeField(auto_now_add=True, db_index=True)
+    iniciado_em = models.DateTimeField(null=True, blank=True)
+    concluido_em = models.DateTimeField(null=True, blank=True)
+
+    class Meta:
+        verbose_name = "Trabalho de Impressão"
+        verbose_name_plural = "Trabalhos de Impressão"
+        ordering = ["-criado_em"]
+
+    def __str__(self):
+        alvo = f"Pedido #{self.pedido_id}" if self.pedido_id else "Teste"
+        return f"#{self.pk} {self.get_tipo_display()} ({alvo}) - {self.get_status_display()}"
+
 
 

@@ -9,7 +9,16 @@ from django.test import TestCase
 from django.urls import reverse
 from django.utils import timezone
 
-from .models import CategoriaProduto, ItemPedido, Mesa, Pagamento, Pedido, Produto
+from .models import (
+    CategoriaProduto,
+    EstacaoImpressao,
+    ItemPedido,
+    Mesa,
+    Pagamento,
+    Pedido,
+    Produto,
+    TrabalhoImpressao,
+)
 
 
 class FluxoPorPerfilTests(TestCase):
@@ -597,5 +606,279 @@ class FuncionalidadesAvancadasMVPTests(TestCase):
         self.client.force_login(self.atendente)
         resp_atend = self.client.get(reverse("relatorio"))
         self.assertEqual(resp_atend.status_code, 403)
+
+
+class ImpressaoRemotaFilaTests(TestCase):
+    @classmethod
+    def setUpTestData(cls):
+        call_command("configurar_perfis", stdout=StringIO())
+        cls.admin = User.objects.create_user(username="admin_imp", password="SenhaForte#123")
+        cls.admin.groups.add(Group.objects.get(name="Administrador"))
+
+        cls.atendente = User.objects.create_user(
+            username="garcom_imp", first_name="Carlos", password="SenhaForte#123"
+        )
+        cls.atendente.groups.add(Group.objects.get(name="Atendimento"))
+
+        cls.caixa = User.objects.create_user(username="caixa_imp", password="SenhaForte#123")
+        cls.caixa.groups.add(Group.objects.get(name="Caixa"))
+
+        cls.mesa = Mesa.objects.create(numero="12")
+        cls.produto_chopp = Produto.objects.create(nome="Chopp Gelado", preco=Decimal("14.00"))
+        cls.produto_porcao = Produto.objects.create(nome="Porção de Picanha", preco=Decimal("65.00"))
+
+    def setUp(self):
+        self.estacao = EstacaoImpressao.objects.create(
+            nome="Balcão Principal",
+            largura_colunas=EstacaoImpressao.LarguraPapel.MM80,
+        )
+        self.pedido = Pedido.objects.create(mesa=self.mesa)
+
+    def test_enfileirar_cozinha_e_fluxo_completo_do_agente(self):
+        # Garçom lança 2 itens no celular e clica em Imprimir Comanda
+        self.client.force_login(self.atendente)
+        item1 = ItemPedido.objects.create(pedido=self.pedido, produto=self.produto_chopp, quantidade=2)
+
+        resp = self.client.post(
+            reverse("enfileirar_cozinha", args=[self.pedido.pk]),
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(resp.status_code, 200)
+        dados = resp.json()
+        self.assertTrue(dados["ok"])
+        trabalho_id = dados["trabalho_id"]
+
+        # Item é marcado como impresso para não duplicar em pedidos futuros
+        item1.refresh_from_db()
+        self.assertTrue(item1.impresso)
+
+        # Sem novos itens, uma nova tentativa sem todos=1 retorna 400
+        resp_vazio = self.client.post(
+            reverse("enfileirar_cozinha", args=[self.pedido.pk]),
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(resp_vazio.status_code, 400)
+
+        # Agente no notebook Windows tenta com token inválido -> 401
+        resp_401 = self.client.post(
+            reverse("api-impressao-proximo"),
+            {"impressora": "ELGIN i7"},
+            content_type="application/json",
+            HTTP_X_PRINT_TOKEN="token-errado",
+        )
+        self.assertEqual(resp_401.status_code, 401)
+
+        # Agente autentica com token correto e recebe o trabalho
+        resp_prox = self.client.post(
+            reverse("api-impressao-proximo"),
+            {"impressora": "ELGIN i7"},
+            content_type="application/json",
+            HTTP_X_PRINT_TOKEN=self.estacao.token,
+        )
+        self.assertEqual(resp_prox.status_code, 200)
+        corpo = resp_prox.json()
+        self.assertIsNotNone(corpo["trabalho"])
+        self.assertEqual(corpo["trabalho"]["id"], trabalho_id)
+        self.assertEqual(corpo["trabalho"]["tipo"], "COZINHA")
+        self.assertEqual(len(corpo["trabalho"]["payload"]["itens"]), 1)
+        self.assertEqual(corpo["trabalho"]["payload"]["itens"][0]["nome"], "Chopp Gelado")
+
+        # Estação passa a ficar online e salva nome da impressora detectada
+        self.estacao.refresh_from_db()
+        self.assertTrue(self.estacao.online)
+        self.assertEqual(self.estacao.nome_impressora_local, "ELGIN i7")
+
+        # Segunda consulta imediata NÃO devolve o mesmo trabalho (anti-duplicidade)
+        resp_dup = self.client.post(
+            reverse("api-impressao-proximo"),
+            {"impressora": "ELGIN i7"},
+            content_type="application/json",
+            HTTP_AUTHORIZATION=f"Bearer {self.estacao.token}",
+        )
+        self.assertEqual(resp_dup.status_code, 200)
+        self.assertIsNone(resp_dup.json()["trabalho"])
+
+        # Agente confirma impressão com sucesso
+        resp_ok = self.client.post(
+            reverse("api-impressao-confirmar", args=[trabalho_id]),
+            {"sucesso": True, "impressora": "ELGIN i7"},
+            content_type="application/json",
+            HTTP_X_PRINT_TOKEN=self.estacao.token,
+        )
+        self.assertEqual(resp_ok.status_code, 200)
+        self.assertEqual(resp_ok.json()["status"], "IMPRESSO")
+
+        # Celular consulta status em tempo real e recebe IMPRESSO
+        resp_status = self.client.get(reverse("api-impressao-status", args=[trabalho_id]))
+        self.assertEqual(resp_status.status_code, 200)
+        self.assertEqual(resp_status.json()["status"], "IMPRESSO")
+        self.assertTrue(resp_status.json()["estacao_online"])
+        self.assertEqual(resp_status.json()["impressora"], "ELGIN i7")
+
+    def test_enfileirar_cozinha_reimpressao_todos_e_conta(self):
+        self.client.force_login(self.atendente)
+        ItemPedido.objects.create(
+            pedido=self.pedido, produto=self.produto_porcao, quantidade=1, impresso=True
+        )
+        Pagamento.objects.create(pedido=self.pedido, forma="PIX", valor=Decimal("25.00"))
+
+        # Reimpressão completa (2ª via)
+        resp_reimp = self.client.post(
+            reverse("enfileirar_cozinha", args=[self.pedido.pk]),
+            {"todos": "1"},
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(resp_reimp.status_code, 200)
+        self.assertTrue(resp_reimp.json()["reimpressao"])
+
+        # Impressão da conta
+        resp_conta = self.client.post(
+            reverse("enfileirar_conta", args=[self.pedido.pk]),
+            HTTP_ACCEPT="application/json",
+        )
+        self.assertEqual(resp_conta.status_code, 200)
+        trabalho_conta = TrabalhoImpressao.objects.get(pk=resp_conta.json()["trabalho_id"])
+        self.assertEqual(trabalho_conta.tipo, TrabalhoImpressao.Tipo.CONTA)
+        self.assertEqual(trabalho_conta.payload["total"], "65.00")
+        self.assertEqual(trabalho_conta.payload["total_pago"], "25.00")
+        self.assertEqual(trabalho_conta.payload["saldo_pendente"], "40.00")
+        self.assertIn("Porção de Picanha", trabalho_conta.payload["texto_formatado"])
+
+    def test_recuperacao_de_trabalho_travado_em_imprimindo(self):
+        from pedidos.impressao import reservar_proximo_trabalho
+
+        trabalho = TrabalhoImpressao.objects.create(
+            estacao=self.estacao,
+            pedido=self.pedido,
+            tipo=TrabalhoImpressao.Tipo.TESTE,
+            status=TrabalhoImpressao.Status.IMPRIMINDO,
+            tentativas=1,
+            iniciado_em=timezone.now() - timezone.timedelta(seconds=90),
+            payload={"tipo": "TESTE", "largura_colunas": 48},
+        )
+
+        reservado = reservar_proximo_trabalho(self.estacao)
+        self.assertIsNotNone(reservado)
+        self.assertEqual(reservado.pk, trabalho.pk)
+        self.assertEqual(reservado.tentativas, 2)
+
+    def test_painel_impressao_permissoes_e_acoes_admin(self):
+        # Atendimento e Caixa não podem alterar configurações da impressora
+        self.client.force_login(self.atendente)
+        self.assertEqual(self.client.get(reverse("painel_impressao")).status_code, 403)
+        self.client.force_login(self.caixa)
+        self.assertEqual(self.client.get(reverse("painel_impressao")).status_code, 403)
+
+        # Admin acessa painel, envia teste, configura largura e regenera token
+        self.client.force_login(self.admin)
+        resp_painel = self.client.get(reverse("painel_impressao"))
+        self.assertEqual(resp_painel.status_code, 200)
+        self.assertContains(resp_painel, self.estacao.token)
+
+        token_antigo = self.estacao.token
+        self.assertRedirects(
+            self.client.post(reverse("testar_impressao")),
+            reverse("painel_impressao"),
+        )
+        self.assertTrue(
+            TrabalhoImpressao.objects.filter(tipo=TrabalhoImpressao.Tipo.TESTE).exists()
+        )
+
+        self.assertRedirects(
+            self.client.post(
+                reverse("configurar_estacao_impressao"),
+                {"nome": "Elgin i7 Balcão", "largura_colunas": "48", "ativa": "on"},
+            ),
+            reverse("painel_impressao"),
+        )
+        self.estacao.refresh_from_db()
+        self.assertEqual(self.estacao.nome, "Elgin i7 Balcão")
+
+        self.assertRedirects(
+            self.client.post(reverse("regenerar_token_estacao")),
+            reverse("painel_impressao"),
+        )
+        self.estacao.refresh_from_db()
+        self.assertNotEqual(self.estacao.token, token_antigo)
+
+        # Reenviar trabalho com erro recoloca como PENDENTE
+        t_erro = TrabalhoImpressao.objects.create(
+            estacao=self.estacao,
+            tipo=TrabalhoImpressao.Tipo.TESTE,
+            status=TrabalhoImpressao.Status.ERRO,
+            erro_mensagem="Sem papel",
+            tentativas=1,
+            payload={"tipo": "TESTE"},
+        )
+        self.assertRedirects(
+            self.client.post(reverse("reenviar_trabalho_impressao", args=[t_erro.pk])),
+            reverse("painel_impressao"),
+        )
+        t_erro.refresh_from_db()
+        self.assertEqual(t_erro.status, TrabalhoImpressao.Status.PENDENTE)
+        self.assertEqual(t_erro.erro_mensagem, "")
+
+    def test_agente_windows_escpos_e_autodetecao_elgin_i7(self):
+        from unittest.mock import patch
+
+        from agente_impressao.agente import (
+            CMD_CUT_PARTIAL,
+            CMD_INIT,
+            gerar_escpos,
+            resolver_impressora,
+        )
+
+        with patch(
+            "agente_impressao.agente.listar_impressoras_windows",
+            return_value=["Microsoft Print to PDF", "ELGIN i7", "Fax"],
+        ):
+            self.assertEqual(resolver_impressora(""), "ELGIN i7")
+            self.assertEqual(resolver_impressora("elgin"), "ELGIN i7")
+
+        dados_cozinha = gerar_escpos(
+            {
+                "tipo": "COZINHA",
+                "largura_colunas": 48,
+                "pedido_id": 7,
+                "mesa": "Mesa 12",
+                "atendente": "Carlos",
+                "data_hora": "22/12/2026 11:30:00",
+                "eh_reimpressao": False,
+                "itens": [{"quantidade": 2, "nome": "Porção de Batata"}],
+            },
+            encoding="cp860",
+            avanco_linhas=5,
+            cortar_papel=False,
+        )
+        self.assertTrue(dados_cozinha.startswith(CMD_INIT))
+        self.assertIn(b"MESA 12", dados_cozinha)
+        self.assertIn("2x PORÇÃO DE BATATA".encode("cp860"), dados_cozinha)
+        self.assertTrue(dados_cozinha.endswith(b"\n" * 5))
+        self.assertNotIn(CMD_CUT_PARTIAL, dados_cozinha)
+
+        dados_conta = gerar_escpos(
+            {
+                "tipo": "CONTA",
+                "largura_colunas": 48,
+                "pedido_id": 7,
+                "mesa": "Mesa 12",
+                "atendente": "Carlos",
+                "data_hora": "22/12/2026 11:35",
+                "inicio": "11:00",
+                "duracao": "35min",
+                "itens": [{"quantidade": 2, "nome": "Chopp", "subtotal": "28.00"}],
+                "pagamentos": [{"hora": "11:30", "forma": "Pix", "valor": "10.00"}],
+                "total": "28.00",
+                "total_pago": "10.00",
+                "saldo_pendente": "18.00",
+            },
+            encoding="cp860",
+            avanco_linhas=5,
+            cortar_papel=True,
+        )
+        self.assertIn(b"A PAGAR", dados_conta)
+        self.assertIn(b"R$ 18,00", dados_conta)
+        self.assertTrue(dados_conta.endswith(CMD_CUT_PARTIAL))
+
 
 

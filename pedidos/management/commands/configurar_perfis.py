@@ -12,18 +12,22 @@ PERFIS = {
             "add_pedido", "change_pedido", "view_pedido", "fechar_pedido",
             "add_itempedido", "change_itempedido", "delete_itempedido", "view_itempedido",
             "add_pagamento", "view_pagamento", "ver_relatorios",
+            "add_estacaoimpressao", "change_estacaoimpressao", "delete_estacaoimpressao", "view_estacaoimpressao",
+            "add_trabalhoimpressao", "change_trabalhoimpressao", "delete_trabalhoimpressao", "view_trabalhoimpressao",
         },
     },
     "Atendimento": {
         "pedidos": {
             "view_categoriaproduto", "view_mesa", "view_produto", "add_pedido", "view_pedido",
             "add_itempedido", "change_itempedido", "delete_itempedido", "view_itempedido",
+            "add_trabalhoimpressao", "view_trabalhoimpressao",
         },
     },
     "Caixa": {
         "pedidos": {
             "view_mesa", "view_pedido", "view_itempedido",
             "add_pagamento", "view_pagamento", "fechar_pedido",
+            "add_trabalhoimpressao", "view_trabalhoimpressao",
         },
     },
 }

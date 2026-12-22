@@ -1,0 +1,23 @@
+[mesanexo]
+# URL pública do seu MesaNexo (sem barra no final)
+servidor_url = https://seu-dominio.com.br
+
+# Copie o token na tela "Impressora" do painel do MesaNexo (menu lateral)
+token = COLE_AQUI_O_TOKEN_DO_PAINEL_MESANEXO
+
+# Tempo em segundos entre cada consulta à fila (1.5s = quase instantâneo)
+intervalo_segundos = 1.5
+
+[impressora]
+# Deixe vazio para detectar automaticamente a Elgin i7 (ou a impressora padrão do Windows).
+# Se quiser fixar o nome exato, rode: python agente.py --listar-impressoras
+nome =
+
+# Codificação de acentos da Elgin i7: cp860 (recomendado), cp850, cp1252 ou ascii
+encoding = cp860
+
+# Quantidade de linhas em branco ao final para o papel passar da serrilha da Elgin i7
+avanco_linhas = 5
+
+# A Elgin i7 usa serrilha manual (false). Se usar Elgin i8/i9 com guilhotina, mude para true.
+cortar_papel = false

@@ -6,6 +6,7 @@ from django.contrib.auth.decorators import login_required, permission_required
 from django.contrib.auth.models import User
 from django.db import models, transaction
 from django.db.models import Sum
+from django.http import JsonResponse
 from django.shortcuts import get_object_or_404, redirect, render
 from django.utils import timezone
 from django.views.decorators.http import require_POST
@@ -20,7 +21,23 @@ from .forms import (
     ProdutoForm,
     RedefinirSenhaColaboradorForm,
 )
-from .models import CategoriaProduto, ItemPedido, Mesa, Pagamento, Pedido, Produto
+from .impressao import (
+    enfileirar_impressao_conta,
+    enfileirar_impressao_cozinha,
+    enfileirar_impressao_teste,
+    obter_estacao_principal,
+)
+from .models import (
+    CategoriaProduto,
+    EstacaoImpressao,
+    ItemPedido,
+    Mesa,
+    Pagamento,
+    Pedido,
+    Produto,
+    TrabalhoImpressao,
+    gerar_token_estacao,
+)
 
 
 @login_required
@@ -222,6 +239,7 @@ def pedido_detalhe(request, pedido_id):
     produtos_sem_categoria = Produto.objects.filter(ativo=True, categoria__isnull=True).order_by("nome")
 
     novos_itens_count = sum(1 for item in itens if not item.impresso)
+    estacao_impressao = obter_estacao_principal()
 
     return render(request, "pedidos/detalhe.html", {
         "pedido": pedido,
@@ -232,6 +250,7 @@ def pedido_detalhe(request, pedido_id):
         "pago": pedido.total_pago,
         "saldo": pedido.saldo_pendente,
         "novos_itens_count": novos_itens_count,
+        "estacao_impressao": estacao_impressao,
         "item_form": ItemPedidoForm() if pedido.status == Pedido.Status.ABERTO else None,
         "pagamento_form": PagamentoForm(),
         "produtos_disponiveis": produtos_disponiveis,
@@ -416,6 +435,174 @@ def imprimir_conta(request, pedido_id):
         "duracao": duracao,
         "agora": timezone.now(),
     })
+
+
+def _quer_json(request):
+    accept = request.headers.get("Accept", "")
+    return (
+        request.headers.get("X-Requested-With") == "XMLHttpRequest"
+        or "application/json" in accept
+    )
+
+
+@login_required
+@permission_required("pedidos.view_pedido", raise_exception=True)
+@require_POST
+def enfileirar_cozinha(request, pedido_id):
+    """Enfileira a comanda da cozinha/bar para impressão direta na impressora do notebook principal."""
+    get_object_or_404(Pedido, pk=pedido_id)
+    todos = request.POST.get("todos") in ("1", "true", "True", "sim")
+    trabalho, motivo_vazio = enfileirar_impressao_cozinha(
+        pedido_id=pedido_id,
+        usuario=request.user,
+        todos=todos,
+    )
+
+    if trabalho is None:
+        if _quer_json(request):
+            return JsonResponse({"ok": False, "mensagem": motivo_vazio}, status=400)
+        messages.warning(request, motivo_vazio)
+        return redirect("pedido_detalhe", pedido_id=pedido_id)
+
+    estacao_online = bool(trabalho.estacao and trabalho.estacao.online)
+    if estacao_online:
+        msg = "Comanda enviada para a impressora principal!"
+    else:
+        msg = "Comanda colocada na fila (aguardando o notebook principal conectar)."
+
+    if _quer_json(request):
+        return JsonResponse(
+            {
+                "ok": True,
+                "trabalho_id": trabalho.pk,
+                "mensagem": msg,
+                "estacao_online": estacao_online,
+                "reimpressao": trabalho.reimpressao,
+            }
+        )
+
+    messages.success(request, msg)
+    return redirect("pedido_detalhe", pedido_id=pedido_id)
+
+
+@login_required
+@permission_required("pedidos.view_pedido", raise_exception=True)
+@require_POST
+def enfileirar_conta(request, pedido_id):
+    """Enfileira a conferência de conta para impressão direta na impressora do notebook principal."""
+    get_object_or_404(Pedido, pk=pedido_id)
+    trabalho = enfileirar_impressao_conta(pedido_id=pedido_id, usuario=request.user)
+    estacao_online = bool(trabalho.estacao and trabalho.estacao.online)
+
+    if estacao_online:
+        msg = "Conta enviada para a impressora principal!"
+    else:
+        msg = "Conta colocada na fila (aguardando o notebook principal conectar)."
+
+    if _quer_json(request):
+        return JsonResponse(
+            {
+                "ok": True,
+                "trabalho_id": trabalho.pk,
+                "mensagem": msg,
+                "estacao_online": estacao_online,
+            }
+        )
+
+    messages.success(request, msg)
+    return redirect("pedido_detalhe", pedido_id=pedido_id)
+
+
+# ==============================================================================
+# IMPRESSORA REMOTA & FILA DE IMPRESSÃO
+# ==============================================================================
+
+@login_required
+@permission_required("pedidos.change_estacaoimpressao", raise_exception=True)
+def painel_impressao(request):
+    estacao = obter_estacao_principal()
+    trabalhos = (
+        TrabalhoImpressao.objects.filter(estacao=estacao)
+        .select_related("pedido__mesa", "solicitado_por")
+        .order_by("-criado_em")[:30]
+    )
+    servidor_base = request.build_absolute_uri("/").rstrip("/")
+    return render(
+        request,
+        "pedidos/impressao.html",
+        {
+            "estacao": estacao,
+            "trabalhos": trabalhos,
+            "servidor_base": servidor_base,
+            "larguras": EstacaoImpressao.LarguraPapel.choices,
+        },
+    )
+
+
+@login_required
+@permission_required("pedidos.change_estacaoimpressao", raise_exception=True)
+@require_POST
+def configurar_estacao_impressao(request):
+    estacao = obter_estacao_principal()
+    nome = (request.POST.get("nome") or "").strip()
+    largura_raw = request.POST.get("largura_colunas")
+    ativa = request.POST.get("ativa") in ("on", "true", "1", "True")
+
+    if nome:
+        estacao.nome = nome[:80]
+    if largura_raw in ("32", "48"):
+        estacao.largura_colunas = int(largura_raw)
+    estacao.ativa = ativa
+    estacao.save(update_fields=["nome", "largura_colunas", "ativa"])
+    messages.success(request, "Configurações da estação de impressão atualizadas.")
+    return redirect("painel_impressao")
+
+
+@login_required
+@permission_required("pedidos.change_estacaoimpressao", raise_exception=True)
+@require_POST
+def regenerar_token_estacao(request):
+    estacao = obter_estacao_principal()
+    estacao.token = gerar_token_estacao()
+    estacao.save(update_fields=["token"])
+    messages.success(
+        request,
+        "Novo token gerado. Atualize o arquivo config.ini no agente do notebook principal.",
+    )
+    return redirect("painel_impressao")
+
+
+@login_required
+@permission_required("pedidos.change_estacaoimpressao", raise_exception=True)
+@require_POST
+def testar_impressao(request):
+    estacao = obter_estacao_principal()
+    enfileirar_impressao_teste(estacao, request.user)
+    if estacao.online:
+        messages.success(request, "Cupom de teste enviado para a impressora principal!")
+    else:
+        messages.info(
+            request,
+            "Cupom de teste colocado na fila. Ele será impresso assim que o agente no notebook ficar online.",
+        )
+    return redirect("painel_impressao")
+
+
+@login_required
+@permission_required("pedidos.change_estacaoimpressao", raise_exception=True)
+@require_POST
+def reenviar_trabalho_impressao(request, trabalho_id):
+    trabalho = get_object_or_404(TrabalhoImpressao, pk=trabalho_id)
+    trabalho.status = TrabalhoImpressao.Status.PENDENTE
+    trabalho.tentativas = 0
+    trabalho.erro_mensagem = ""
+    trabalho.iniciado_em = None
+    trabalho.concluido_em = None
+    trabalho.save(
+        update_fields=["status", "tentativas", "erro_mensagem", "iniciado_em", "concluido_em"]
+    )
+    messages.success(request, f"Trabalho #{trabalho.pk} recolocado na fila de impressão.")
+    return redirect("painel_impressao")
 
 
 @login_required

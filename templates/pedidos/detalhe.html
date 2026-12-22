@@ -37,16 +37,18 @@
     </div>
 
     <div class="header-actions">
-      <a href="{% url 'imprimir_cozinha' pedido.pk %}" target="_blank" class="btn btn-secondary">
+      <button type="button" id="btn-abrir-imprimir-cozinha" class="btn btn-secondary"
+        onclick="abrirModalImpressao('cozinha')">
         🍳 Imprimir Comanda
         {% if novos_itens_count > 0 %}
-        <span class="badge-count-kitchen">{{ novos_itens_count }} novo{{ novos_itens_count|pluralize }}</span>
+        <span id="badge-novos-itens-cozinha" class="badge-count-kitchen">{{ novos_itens_count }} novo{{ novos_itens_count|pluralize }}</span>
         {% endif %}
-      </a>
+      </button>
 
-      <a href="{% url 'imprimir_conta' pedido.pk %}" target="_blank" class="btn btn-outline">
+      <button type="button" id="btn-abrir-imprimir-conta" class="btn btn-outline"
+        onclick="abrirModalImpressao('conta')">
         🧾 Imprimir Conta
-      </a>
+      </button>
 
       {% if pedido.status == 'FECHADO' %}
       <span class="badge-status-closed">Fechado</span>
@@ -561,5 +563,248 @@
     });
   </script>
   {% endif %}
+
+  <!-- MODAL: CONFIRMAÇÃO RÁPIDA DE IMPRESSÃO DIRETA (SEM BUROCRACIA) -->
+  <div id="modal-confirmar-impressao" class="modal-backdrop"
+    style="display: none; align-items: center; justify-content: center; z-index: 1060;"
+    onclick="if (event.target === this) fecharModalImpressao()">
+    <div class="modal-box" style="max-width: 430px; width: 92%; padding: 1.5rem;">
+      <div class="modal-header" style="margin-bottom: 0.75rem;">
+        <h2 class="modal-title" id="modal-impressao-titulo" style="font-size: 1.2rem;">🖨️ Confirmar Impressão</h2>
+        <button type="button" class="modal-close-btn" onclick="fecharModalImpressao()">✕</button>
+      </div>
+
+      <div id="modal-impressao-status-estacao" style="margin-bottom: 0.9rem;">
+        {% if estacao_impressao.online %}
+        <span style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: #dcfce7; color: #166534;">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: #16a34a; display: inline-block;"></span>
+          {{ estacao_impressao.nome }} online{% if estacao_impressao.nome_impressora_local %} ({{ estacao_impressao.nome_impressora_local }}){% endif %}
+        </span>
+        {% else %}
+        <span style="display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.3rem 0.7rem; border-radius: 999px; font-size: 0.78rem; font-weight: 700; background: #fef3c7; color: #92400e;">
+          <span style="width: 8px; height: 8px; border-radius: 50%; background: #d97706; display: inline-block;"></span>
+          Notebook principal offline (entrará na fila)
+        </span>
+        {% endif %}
+      </div>
+
+      <p id="modal-impressao-mensagem" style="font-size: 0.96rem; color: var(--text-body); line-height: 1.45; margin: 0 0 1.25rem 0;">
+        Deseja imprimir agora na impressora principal?
+      </p>
+
+      <div style="display: flex; gap: 0.65rem; justify-content: flex-end;">
+        <button type="button" class="btn btn-outline" onclick="fecharModalImpressao()" style="flex: 1;">
+          Não
+        </button>
+        <button type="button" id="btn-confirmar-impressao-sim" class="btn btn-primary" onclick="confirmarEnvioImpressao()" style="flex: 1.3;">
+          🖨️ Sim, Imprimir
+        </button>
+      </div>
+
+      <div id="modal-impressao-extras" style="margin-top: 0.95rem; padding-top: 0.75rem; border-top: 1px solid var(--border-color); display: flex; justify-content: space-between; align-items: center; gap: 0.5rem; font-size: 0.78rem;">
+        <button type="button" id="btn-reimprimir-todos-cozinha" onclick="confirmarEnvioImpressao(true)"
+          style="display: none; background: none; border: none; color: var(--text-muted); text-decoration: underline; cursor: pointer; padding: 0; font-size: 0.78rem;">
+          Reimprimir todos os itens (2ª via)
+        </button>
+        <a id="link-visualizar-cupom" href="{% url 'imprimir_cozinha' pedido.pk %}" target="_blank"
+          style="color: var(--text-muted); text-decoration: underline; margin-left: auto;">
+          Visualizar na tela
+        </a>
+      </div>
+    </div>
+  </div>
+
+  <!-- TOAST DE STATUS DA IMPRESSÃO EM TEMPO REAL -->
+  <div id="toast-impressao" role="status" aria-live="polite"
+    style="display: none; position: fixed; bottom: 1.25rem; left: 50%; transform: translateX(-50%); z-index: 1200; min-width: 280px; max-width: 92vw; padding: 0.85rem 1.2rem; border-radius: 12px; font-weight: 700; font-size: 0.9rem; box-shadow: 0 10px 25px rgba(15, 23, 42, 0.22); align-items: center; gap: 0.6rem;">
+  </div>
+
+  <script>
+    (function () {
+      const PEDIDO_META = {
+        mesa: "{{ pedido.mesa.nome_exibicao|escapejs }}",
+        total: "R$ {{ total|floatformat:2 }}",
+        totalItens: {{ itens|length }},
+        novosItens: {{ novos_itens_count }},
+        urlEnfileirarCozinha: "{% url 'enfileirar_cozinha' pedido.pk %}",
+        urlEnfileirarConta: "{% url 'enfileirar_conta' pedido.pk %}",
+        urlVerCozinha: "{% url 'imprimir_cozinha' pedido.pk %}",
+        urlVerConta: "{% url 'imprimir_conta' pedido.pk %}",
+        urlStatusBase: "/api/impressao/trabalhos/__ID__/status/",
+        csrfToken: "{{ csrf_token }}"
+      };
+
+      let tipoImpressaoAtual = null;
+      let reimprimirTodosPadrao = false;
+      let timerToast = null;
+      let timerPolling = null;
+
+      window.abrirModalImpressao = function (tipo) {
+        tipoImpressaoAtual = tipo;
+        reimprimirTodosPadrao = false;
+
+        const modal = document.getElementById("modal-confirmar-impressao");
+        const titulo = document.getElementById("modal-impressao-titulo");
+        const msg = document.getElementById("modal-impressao-mensagem");
+        const btnSim = document.getElementById("btn-confirmar-impressao-sim");
+        const btnTodos = document.getElementById("btn-reimprimir-todos-cozinha");
+        const linkVer = document.getElementById("link-visualizar-cupom");
+
+        btnSim.disabled = false;
+        btnTodos.style.display = "none";
+
+        if (tipo === "cozinha") {
+          titulo.textContent = "🍳 Imprimir Comanda";
+          linkVer.href = PEDIDO_META.urlVerCozinha;
+
+          if (PEDIDO_META.totalItens === 0) {
+            msg.textContent = "Este pedido ainda não possui itens para imprimir.";
+            btnSim.disabled = true;
+            btnSim.textContent = "Sem itens";
+          } else if (PEDIDO_META.novosItens > 0) {
+            const plural = PEDIDO_META.novosItens === 1 ? "item novo" : "itens novos";
+            msg.textContent = `Deseja imprimir ${PEDIDO_META.novosItens} ${plural} da ${PEDIDO_META.mesa} direto na impressora principal?`;
+            btnSim.textContent = "🖨️ Sim, Imprimir";
+            if (PEDIDO_META.totalItens > PEDIDO_META.novosItens) {
+              btnTodos.style.display = "inline-block";
+            }
+          } else {
+            reimprimirTodosPadrao = true;
+            msg.textContent = `Todos os itens da ${PEDIDO_META.mesa} já foram enviados. Deseja reimprimir a comanda completa (2ª via) na impressora principal?`;
+            btnSim.textContent = "🖨️ Sim, Reimprimir";
+            linkVer.href = PEDIDO_META.urlVerCozinha + "?todos=1";
+          }
+        } else {
+          titulo.textContent = "🧾 Imprimir Conta";
+          linkVer.href = PEDIDO_META.urlVerConta;
+          msg.textContent = `Deseja imprimir a conferência de conta da ${PEDIDO_META.mesa} (${PEDIDO_META.total}) direto na impressora principal?`;
+          btnSim.textContent = "🖨️ Sim, Imprimir";
+        }
+
+        modal.style.display = "flex";
+      };
+
+      window.fecharModalImpressao = function () {
+        document.getElementById("modal-confirmar-impressao").style.display = "none";
+      };
+
+      function mostrarToast(texto, estilo, autoFecharMs) {
+        const toast = document.getElementById("toast-impressao");
+        if (timerToast) clearTimeout(timerToast);
+
+        const paletas = {
+          info: { bg: "#0f172a", color: "#ffffff" },
+          success: { bg: "#15803d", color: "#ffffff" },
+          warning: { bg: "#b45309", color: "#ffffff" },
+          error: { bg: "#b91c1c", color: "#ffffff" }
+        };
+        const p = paletas[estilo] || paletas.info;
+        toast.style.background = p.bg;
+        toast.style.color = p.color;
+        toast.textContent = texto;
+        toast.style.display = "flex";
+
+        if (autoFecharMs) {
+          timerToast = setTimeout(() => {
+            toast.style.display = "none";
+          }, autoFecharMs);
+        }
+      }
+
+      function atualizarBadgesCozinhaComoEnviados() {
+        PEDIDO_META.novosItens = 0;
+        const badge = document.getElementById("badge-novos-itens-cozinha");
+        if (badge) badge.remove();
+
+        document.querySelectorAll(".status-tag.tag-pending").forEach(tag => {
+          tag.classList.remove("tag-pending");
+          tag.classList.add("tag-printed");
+          tag.textContent = "✓ Enviado";
+        });
+      }
+
+      function acompanharTrabalho(trabalhoId) {
+        if (timerPolling) clearInterval(timerPolling);
+        let tentativas = 0;
+        const maxTentativas = 15;
+        const url = PEDIDO_META.urlStatusBase.replace("__ID__", String(trabalhoId));
+
+        timerPolling = setInterval(async () => {
+          tentativas += 1;
+          try {
+            const resp = await fetch(url, { headers: { "Accept": "application/json" } });
+            if (!resp.ok) return;
+            const dados = await resp.json();
+
+            if (dados.status === "IMPRESSO") {
+              clearInterval(timerPolling);
+              const alvo = dados.impressora ? ` (${dados.impressora})` : "";
+              mostrarToast(`✅ Impresso com sucesso${alvo}!`, "success", 4000);
+            } else if (dados.status === "ERRO") {
+              clearInterval(timerPolling);
+              mostrarToast(`⚠️ Erro ao imprimir: ${dados.erro_mensagem || "verifique a impressora."}`, "error", 7000);
+            } else if (tentativas >= maxTentativas) {
+              clearInterval(timerPolling);
+              mostrarToast("⏳ Na fila de impressão (aguardando o notebook principal).", "warning", 5000);
+            }
+          } catch (e) {
+            if (tentativas >= maxTentativas) clearInterval(timerPolling);
+          }
+        }, 1000);
+      }
+
+      window.confirmarEnvioImpressao = async function (forcarTodos) {
+        const tipo = tipoImpressaoAtual;
+        if (!tipo) return;
+
+        const enviarTodos = Boolean(forcarTodos || reimprimirTodosPadrao);
+        const url = tipo === "cozinha" ? PEDIDO_META.urlEnfileirarCozinha : PEDIDO_META.urlEnfileirarConta;
+
+        fecharModalImpressao();
+        mostrarToast("🖨️ Enviando para a impressora principal...", "info", 0);
+
+        try {
+          const body = new URLSearchParams();
+          if (tipo === "cozinha" && enviarTodos) {
+            body.set("todos", "1");
+          }
+
+          const resp = await fetch(url, {
+            method: "POST",
+            headers: {
+              "X-CSRFToken": PEDIDO_META.csrfToken,
+              "X-Requested-With": "XMLHttpRequest",
+              "Accept": "application/json",
+              "Content-Type": "application/x-www-form-urlencoded"
+            },
+            body: body.toString()
+          });
+
+          const dados = await resp.json();
+          if (!resp.ok || !dados.ok) {
+            mostrarToast("⚠️ " + (dados.mensagem || "Não foi possível enviar para impressão."), "warning", 5000);
+            return;
+          }
+
+          if (tipo === "cozinha") {
+            atualizarBadgesCozinhaComoEnviados();
+          }
+
+          if (dados.estacao_online) {
+            mostrarToast("🖨️ Enviado! Imprimindo no notebook principal...", "info", 0);
+            acompanharTrabalho(dados.trabalho_id);
+          } else {
+            mostrarToast("⏳ " + dados.mensagem, "warning", 5500);
+          }
+        } catch (err) {
+          mostrarToast("⚠️ Falha de conexão ao enviar impressão. Tente novamente.", "error", 5500);
+        }
+      };
+
+      document.addEventListener("keydown", function (e) {
+        if (e.key === "Escape") fecharModalImpressao();
+      });
+    })();
+  </script>
 
   {% endblock %}
