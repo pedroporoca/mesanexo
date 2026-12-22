@@ -3,75 +3,105 @@
 {% block content %}
 <div class="page-header">
   <div class="header-titles">
+    <span class="page-eyebrow">Salão</span>
     <h1 class="page-title">Mapeamento de Mesas</h1>
-    <p class="page-subtitle">Painel geral de status das {{ total_mesas }} mesas</p>
-    
-    <div class="status-legend-inline">
-      <span class="legend-item">
+    <p class="page-subtitle">Toque em um filtro abaixo para encontrar mesas livres, ocupadas ou aguardando pagamento.</p>
+
+    <div class="status-legend-inline" role="tablist" aria-label="Filtrar mesas por status">
+      <button type="button" class="filter-pill active" data-filter="TODAS" onclick="filtrarMesas('TODAS', this)">
+        Todas <span class="filter-pill-count num">{{ total_mesas }}</span>
+      </button>
+      <button type="button" class="filter-pill" data-filter="LIVRE" onclick="filtrarMesas('LIVRE', this)">
         <span class="status-dot dot-free"></span>
-        Livre ({{ total_livres }})
-      </span>
-      <span class="legend-item">
+        Livres <span class="filter-pill-count num">{{ total_livres }}</span>
+      </button>
+      <button type="button" class="filter-pill" data-filter="OCUPADA" onclick="filtrarMesas('OCUPADA', this)">
         <span class="status-dot dot-busy"></span>
-        Ocupada ({{ total_ocupadas }})
-      </span>
-      <span class="legend-item">
+        Ocupadas <span class="filter-pill-count num">{{ total_ocupadas }}</span>
+      </button>
+      <button type="button" class="filter-pill" data-filter="AGUARDANDO" onclick="filtrarMesas('AGUARDANDO', this)">
         <span class="status-dot dot-waiting"></span>
-        Aguardando Pagamento ({{ total_aguardando }})
-      </span>
+        Aguardando <span class="filter-pill-count num">{{ total_aguardando }}</span>
+      </button>
     </div>
   </div>
 
   {% if perms.pedidos.add_mesa %}
     <div class="header-actions">
-      <a class="btn btn-primary" href="{% url 'criar_mesa' %}">+ Nova mesa</a>
+      <a class="btn btn-primary" href="{% url 'criar_mesa' %}">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Nova mesa
+      </a>
     </div>
   {% endif %}
 </div>
 
-<div class="tables-grid">
+<div class="tables-grid" id="grid-mesas">
   {% for linha in linhas %}
-    <div class="table-card {% if linha.status == 'AGUARDANDO' %}table-card-waiting{% endif %}">
+    <div class="table-card {% if linha.status == 'LIVRE' %}table-card-free{% elif linha.status == 'OCUPADA' %}table-card-busy{% elif linha.status == 'AGUARDANDO' %}table-card-waiting{% endif %}" data-status="{{ linha.status }}">
       <div class="table-card-header">
         <h2 class="table-card-title">{{ linha.mesa.nome_exibicao }}</h2>
-        
+
         {% if linha.status == 'LIVRE' %}
           <span class="status-pill pill-free">
-            <span class="status-dot dot-free"></span> LIVRE
+            <span class="status-dot dot-free"></span> Livre
           </span>
         {% elif linha.status == 'OCUPADA' %}
           <span class="status-pill pill-busy">
-            <span class="status-dot dot-busy"></span> OCUPADA
+            <span class="status-dot dot-busy"></span> Ocupada
           </span>
         {% elif linha.status == 'AGUARDANDO' %}
           <span class="status-pill pill-waiting">
-            <span class="status-dot dot-waiting"></span> AGUARDANDO PAGAMENTO
+            <span class="status-dot dot-waiting"></span> Pagamento
           </span>
         {% endif %}
       </div>
 
       <div class="table-card-body">
         {% if linha.status == 'LIVRE' %}
-          <p class="table-desc">Mesa limpa e disponível</p>
+          <p class="table-desc">Mesa livre e pronta para atendimento.</p>
           {% if perms.pedidos.add_pedido %}
             <form action="{% url 'abrir_pedido' linha.mesa.pk %}" method="post" class="form-start-order">
               {% csrf_token %}
-              <button type="submit" class="btn-start-order">Iniciar atendimento</button>
+              <button type="submit" class="btn-start-order">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <line x1="12" y1="5" x2="12" y2="19"/>
+                  <line x1="5" y1="12" x2="19" y2="12"/>
+                </svg>
+                Iniciar atendimento
+              </button>
             </form>
           {% endif %}
 
         {% elif linha.status == 'OCUPADA' %}
-          <p class="order-code">Pedido #{{ linha.pedido.pk|stringformat:"03d" }}</p>
-          <p class="order-time">Iniciado às {{ linha.pedido.criado_em|date:"H:i" }}</p>
+          <div>
+            <p class="order-code">Pedido #{{ linha.pedido.pk|stringformat:"03d" }}</p>
+            <p class="order-time">Iniciado às {{ linha.pedido.criado_em|date:"H:i" }}</p>
+          </div>
           {% if perms.pedidos.view_pedido %}
-            <a href="{% url 'pedido_detalhe' linha.pedido.pk %}" class="link-order-details">Ver comanda →</a>
+            <a href="{% url 'pedido_detalhe' linha.pedido.pk %}" class="link-order-details">
+              Ver comanda
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </a>
           {% endif %}
 
         {% elif linha.status == 'AGUARDANDO' %}
-          <p class="table-desc">Conta fechada em</p>
-          <p class="waiting-amount">R$ {{ linha.pedido.saldo_pendente|floatformat:2 }}</p>
+          <div>
+            <p class="table-desc">Saldo aguardando recebimento</p>
+            <p class="waiting-amount">R$ {{ linha.pedido.saldo_pendente|floatformat:2 }}</p>
+          </div>
           {% if perms.pedidos.view_pedido %}
-            <a href="{% url 'pedido_detalhe' linha.pedido.pk %}" class="link-order-details link-settle">Liquidar comanda →</a>
+            <a href="{% url 'pedido_detalhe' linha.pedido.pk %}" class="link-order-details link-settle">
+              Liquidar comanda
+              <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <polyline points="9 18 15 12 9 6"/>
+              </svg>
+            </a>
           {% endif %}
         {% endif %}
       </div>
@@ -99,4 +129,18 @@
     </div>
   {% endfor %}
 </div>
+
+<script>
+  function filtrarMesas(status, btnEl) {
+    document.querySelectorAll(".filter-pill").forEach(b => b.classList.remove("active"));
+    btnEl.classList.add("active");
+    document.querySelectorAll("#grid-mesas .table-card").forEach(card => {
+      if (status === "TODAS" || card.dataset.status === status) {
+        card.style.display = "flex";
+      } else {
+        card.style.display = "none";
+      }
+    });
+  }
+</script>
 {% endblock %}

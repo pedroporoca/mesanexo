@@ -3,34 +3,63 @@
 {% block content %}
 <div class="page-header">
   <div class="header-titles">
-    <h1 class="page-title">Visão Geral do Estabelecimento</h1>
-    <p class="page-subtitle">Olá, {{ user.first_name|default:user.username }}! Acompanhe o status operacional e financeiro do bar em tempo real.</p>
+    <span class="page-eyebrow">Painel em Tempo Real</span>
+    <h1 class="page-title">Olá, {{ user.first_name|default:user.username }}</h1>
+    <p class="page-subtitle">Acompanhe ocupação das mesas, comandas ativas e acessos rápidos do bar.</p>
   </div>
+  {% if perms.pedidos.view_mesa %}
+    <div class="header-actions">
+      <a href="{% url 'mesas' %}" class="btn btn-primary">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="3" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="14" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/>
+        </svg>
+        Ir para Mesas
+      </a>
+    </div>
+  {% endif %}
 </div>
 
 <!-- CARDS DE INDICADORES / KPIS OPERACIONAIS E FINANCEIROS -->
 <div class="overview-kpis-grid">
   <div class="kpi-card">
     <div class="kpi-card-header">
-      <span class="kpi-card-label">MESAS OCUPADAS</span>
-      <span class="kpi-card-icon icon-blue">🪑</span>
+      <span class="kpi-card-label">Mesas Ocupadas</span>
+      <span class="kpi-card-icon icon-blue" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <rect x="3" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="3" width="7" height="7" rx="1"/>
+          <rect x="14" y="14" width="7" height="7" rx="1"/>
+          <rect x="3" y="14" width="7" height="7" rx="1"/>
+        </svg>
+      </span>
     </div>
-    <div class="kpi-card-value">
+    <div class="kpi-card-value num">
       {{ qtd_mesas_ocupadas }} <span class="kpi-card-secondary">/ {{ total_mesas }} mesas</span>
     </div>
     <div class="kpi-card-footer">
       <span class="kpi-badge {% if taxa_ocupacao >= 80 %}kpi-badge-warning{% else %}kpi-badge-info{% endif %}">
-        ● {{ taxa_ocupacao }}% de ocupação no salão
+        <span class="status-dot {% if taxa_ocupacao >= 80 %}dot-waiting{% else %}dot-busy{% endif %}"></span>
+        {{ taxa_ocupacao }}% de ocupação
       </span>
     </div>
   </div>
 
   <div class="kpi-card">
     <div class="kpi-card-header">
-      <span class="kpi-card-label">PEDIDOS EM ABERTO</span>
-      <span class="kpi-card-icon icon-orange">📋</span>
+      <span class="kpi-card-label">Pedidos em Aberto</span>
+      <span class="kpi-card-icon icon-orange" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
+          <polyline points="14 2 14 8 20 8"/>
+          <line x1="16" y1="13" x2="8" y2="13"/>
+          <line x1="16" y1="17" x2="8" y2="17"/>
+        </svg>
+      </span>
     </div>
-    <div class="kpi-card-value">
+    <div class="kpi-card-value num">
       {{ qtd_pedidos_abertos }} <span class="kpi-card-secondary">comandas ativas</span>
     </div>
     <div class="kpi-card-footer">
@@ -39,39 +68,50 @@
   </div>
 
   {% if is_admin %}
-    <div class="kpi-card">
+    <div class="kpi-card kpi-card-highlight">
       <div class="kpi-card-header">
-        <span class="kpi-card-label">FATURAMENTO HOJE</span>
-        <span class="kpi-card-icon icon-green">💰</span>
+        <span class="kpi-card-label">Faturamento Hoje</span>
+        <span class="kpi-card-icon" style="background: rgba(255,255,255,0.18); color: #ffffff;" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <line x1="12" y1="1" x2="12" y2="23"/>
+            <path d="M17 5H9.5a3.5 3.5 0 0 0 0 7h5a3.5 3.5 0 0 1 0 7H6"/>
+          </svg>
+        </span>
       </div>
-      <div class="kpi-card-value text-success">
+      <div class="kpi-card-value num" style="color: #ffffff;">
         R$ {{ faturamento_hoje|floatformat:2 }}
       </div>
       <div class="kpi-card-footer">
-        <span class="kpi-note">Total recebido em caixa hoje</span>
+        <span class="kpi-caption">Total recebido em caixa hoje</span>
       </div>
     </div>
 
     <div class="kpi-card">
       <div class="kpi-card-header">
-        <span class="kpi-card-label">PAGAMENTOS PENDENTES</span>
-        <span class="kpi-card-icon icon-yellow">⏳</span>
+        <span class="kpi-card-label">Pagamentos Pendentes</span>
+        <span class="kpi-card-icon icon-yellow" aria-hidden="true">
+          <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+            <circle cx="12" cy="12" r="10"/>
+            <polyline points="12 6 12 12 16 14"/>
+          </svg>
+        </span>
       </div>
-      <div class="kpi-card-value text-warning">
+      <div class="kpi-card-value text-warning num">
         R$ {{ total_pagamento_pendente|floatformat:2 }}
       </div>
       <div class="kpi-card-footer">
-        <span class="kpi-note">Saldos devedores de comandas ativas</span>
+        <span class="kpi-note">Saldos abertos de comandas ativas</span>
       </div>
     </div>
   {% endif %}
 </div>
 
+<h2 class="dashboard-section-heading">Acesso Rápido</h2>
 <div class="dashboard-grid">
   {% if perms.pedidos.view_mesa %}
     <a class="dashboard-card" href="{% url 'mesas' %}">
-      <div class="dash-icon-box icon-mesas">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <div class="dash-icon-box icon-mesas" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="3" y="3" width="7" height="7" rx="1"/>
           <rect x="14" y="3" width="7" height="7" rx="1"/>
           <rect x="14" y="14" width="7" height="7" rx="1"/>
@@ -80,16 +120,20 @@
       </div>
       <div class="dash-card-info">
         <h3>Mapeamento de Mesas</h3>
-        <p>Acompanhe ocupação, pedidos ativos e libere comandas.</p>
+        <p>Veja mesas livres, ocupadas e inicie atendimentos em um toque.</p>
       </div>
-      <span class="dash-arrow">→</span>
+      <span class="dash-arrow" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </span>
     </a>
   {% endif %}
 
   {% if perms.pedidos.view_pedido %}
     <a class="dashboard-card" href="{% url 'pedidos' %}">
-      <div class="dash-icon-box icon-pedidos">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <div class="dash-icon-box icon-pedidos" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8z"/>
           <polyline points="14 2 14 8 20 8"/>
           <line x1="16" y1="13" x2="8" y2="13"/>
@@ -98,58 +142,97 @@
       </div>
       <div class="dash-card-info">
         <h3>Histórico de Pedidos</h3>
-        <p>Consulte comandas recentes, itens e liquidações.</p>
+        <p>Consulte comandas recentes, itens lançados e pagamentos.</p>
       </div>
-      <span class="dash-arrow">→</span>
+      <span class="dash-arrow" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </span>
     </a>
   {% endif %}
 
   {% if perms.pedidos.view_produto %}
     <a class="dashboard-card" href="{% url 'produtos' %}">
-      <div class="dash-icon-box icon-produtos">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <div class="dash-icon-box icon-produtos" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M6 2L3 6v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2V6l-3-4z"/>
           <line x1="3" y1="6" x2="21" y2="6"/>
           <path d="M16 10a4 4 0 0 1-8 0"/>
         </svg>
       </div>
       <div class="dash-card-info">
-        <h3>Cardápio & Produtos</h3>
-        <p>Cadastre bebidas, porções e atualize preços.</p>
+        <h3>Cardápio &amp; Produtos</h3>
+        <p>Organize categorias, cadastre bebidas, porções e estoque.</p>
       </div>
-      <span class="dash-arrow">→</span>
+      <span class="dash-arrow" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </span>
     </a>
   {% endif %}
 
   {% if perms.pedidos.ver_relatorios %}
     <a class="dashboard-card" href="{% url 'relatorio' %}">
-      <div class="dash-icon-box icon-caixa">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <div class="dash-icon-box icon-caixa" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <rect x="2" y="4" width="20" height="16" rx="2"/>
           <line x1="2" y1="10" x2="22" y2="10"/>
         </svg>
       </div>
       <div class="dash-card-info">
         <h3>Caixa do Dia</h3>
-        <p>Relatório de recebimentos diários e faturamento por método.</p>
+        <p>Faturamento diário, semanal, mensal e por método de pagamento.</p>
       </div>
-      <span class="dash-arrow">→</span>
+      <span class="dash-arrow" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </span>
     </a>
   {% endif %}
 
   {% if perms.auth.view_user %}
     <a class="dashboard-card" href="{% url 'usuarios' %}">
-      <div class="dash-icon-box icon-usuarios">
-        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2">
+      <div class="dash-icon-box icon-usuarios" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
           <path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/>
           <circle cx="9" cy="7" r="4"/>
+          <path d="M23 21v-2a4 4 0 0 0-3-3.87"/>
+          <path d="M16 3.13a4 4 0 0 1 0 7.75"/>
         </svg>
       </div>
       <div class="dash-card-info">
         <h3>Colaboradores</h3>
-        <p>Gerencie funcionários e perfis de permissão.</p>
+        <p>Gerencie funcionários, senhas e perfis de permissão.</p>
       </div>
-      <span class="dash-arrow">→</span>
+      <span class="dash-arrow" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </span>
+    </a>
+  {% endif %}
+
+  {% if perms.pedidos.change_estacaoimpressao %}
+    <a class="dashboard-card" href="{% url 'painel_impressao' %}">
+      <div class="dash-icon-box icon-impressora" aria-hidden="true">
+        <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="6 9 6 2 18 2 18 9"/>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+          <rect x="6" y="14" width="12" height="8"/>
+        </svg>
+      </div>
+      <div class="dash-card-info">
+        <h3>Impressora Principal</h3>
+        <p>Acompanhe o agente Elgin i7, teste a impressão e veja a fila.</p>
+      </div>
+      <span class="dash-arrow" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <polyline points="9 18 15 12 9 6"/>
+        </svg>
+      </span>
     </a>
   {% endif %}
 </div>

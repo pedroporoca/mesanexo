@@ -4,14 +4,20 @@
 
 <div class="page-header">
   <div class="header-titles">
-    <h1 class="page-title">Impressora Principal (Remota)</h1>
-    <p class="page-subtitle">Conecte o notebook Windows com a Elgin i7 e acompanhe a fila de impressão em tempo real</p>
+    <span class="page-eyebrow">Impressão Remota</span>
+    <h1 class="page-title">Impressora Principal (Elgin i7)</h1>
+    <p class="page-subtitle">Conecte o notebook Windows com a Elgin i7 e acompanhe a fila de impressão em tempo real.</p>
   </div>
   <div class="header-actions">
     <form action="{% url 'testar_impressao' %}" method="post" style="display:inline;">
       {% csrf_token %}
       <button type="submit" class="btn btn-primary">
-        🖨️ Enviar Impressão de Teste
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <polyline points="6 9 6 2 18 2 18 9"/>
+          <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+          <rect x="6" y="14" width="12" height="8"/>
+        </svg>
+        Enviar Impressão de Teste
       </button>
     </form>
   </div>
@@ -20,7 +26,7 @@
 <!-- STATUS BANNER -->
 {% if estacao.online %}
 <div class="status-banner banner-success">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="banner-icon">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="banner-icon" aria-hidden="true">
     <path d="M22 11.08V12a10 10 0 1 1-5.93-9.14" />
     <polyline points="22 4 12 14.01 9 11.01" />
   </svg>
@@ -32,7 +38,7 @@
 </div>
 {% else %}
 <div class="status-banner banner-warning">
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="banner-icon">
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" class="banner-icon" aria-hidden="true">
     <circle cx="12" cy="12" r="10" />
     <line x1="12" y1="8" x2="12" y2="12" />
     <line x1="12" y1="16" x2="12.01" y2="16" />
@@ -54,15 +60,15 @@
       </div>
     </div>
 
-    <form action="{% url 'configurar_estacao_impressao' %}" method="post" style="display: flex; flex-direction: column; gap: 1rem;">
+    <form action="{% url 'configurar_estacao_impressao' %}" method="post" class="standard-form" style="display: flex; flex-direction: column; gap: 0.25rem;">
       {% csrf_token %}
       <div class="form-group">
-        <label for="id_nome_estacao">Nome da estação</label>
+        <label for="id_nome_estacao" class="form-label">Nome da estação</label>
         <input type="text" id="id_nome_estacao" name="nome" value="{{ estacao.nome }}" required class="form-control">
       </div>
 
       <div class="form-group">
-        <label for="id_largura_colunas">Largura do papel</label>
+        <label for="id_largura_colunas" class="form-label">Largura do papel</label>
         <select id="id_largura_colunas" name="largura_colunas" class="form-control">
           {% for valor, rotulo in larguras %}
           <option value="{{ valor }}" {% if estacao.largura_colunas == valor %}selected{% endif %}>{{ rotulo }}</option>
@@ -72,7 +78,7 @@
 
       <div class="form-group" style="display: flex; align-items: center; gap: 0.5rem;">
         <input type="checkbox" id="id_ativa" name="ativa" {% if estacao.ativa %}checked{% endif %}>
-        <label for="id_ativa" style="margin: 0; font-weight: 600;">Estação ativa para receber impressões</label>
+        <label for="id_ativa" style="margin: 0; font-weight: 600; color: var(--text-body); cursor: pointer;">Estação ativa para receber impressões</label>
       </div>
 
       <div>
@@ -86,11 +92,11 @@
     <div class="card-header-flex">
       <div>
         <h2 class="card-title">Conexão do Notebook Windows</h2>
-        <p class="section-subtitle">Cole o conteúdo abaixo no arquivo <code>agente_impressao/config.ini</code> no notebook.</p>
+        <p class="section-subtitle">Cole o conteúdo abaixo em <code>agente_impressao/config.ini</code> no notebook.</p>
       </div>
     </div>
 
-    <pre id="bloco-config-ini" style="background: #0f172a; color: #e2e8f0; padding: 1rem; border-radius: 10px; font-size: 0.8rem; overflow-x: auto; line-height: 1.5; margin: 0 0 0.85rem 0;">[mesanexo]
+    <pre id="bloco-config-ini" class="code-block-royal">[mesanexo]
 servidor_url = {{ servidor_base }}
 token = {{ estacao.token }}
 intervalo_segundos = 1.5
@@ -102,38 +108,57 @@ encoding = cp860
 avanco_linhas = 5
 cortar_papel = false</pre>
 
-    <div style="display: flex; flex-wrap: wrap; gap: 0.5rem; align-items: center;">
+    <div style="display: flex; flex-wrap: wrap; gap: 0.55rem; align-items: center;">
       <button type="button" class="btn btn-secondary btn-sm" onclick="copiarConfigIni()">
-        📋 Copiar config.ini
+        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <rect x="9" y="9" width="13" height="13" rx="2" ry="2"/>
+          <path d="M5 15H4a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2h9a2 2 0 0 1 2 2v1"/>
+        </svg>
+        Copiar config.ini
       </button>
       <button type="button" class="btn btn-outline btn-sm" onclick="copiarToken()">
-        🔑 Copiar só o Token
+        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <path d="M21 2l-2 2m-7.61 7.61a5.5 5.5 0 1 1-7.778 7.778 5.5 5.5 0 0 1 7.777-7.777zm0 0L15.5 7.5m0 0l3 3L22 7l-3-3m-3.5 3.5L19 4"/>
+        </svg>
+        Copiar só o Token
       </button>
       <form action="{% url 'regenerar_token_estacao' %}" method="post" style="display: inline; margin-left: auto;"
         onsubmit="return confirm('Gerar um novo token desconectará o agente atual até você atualizar o config.ini no notebook. Continuar?')">
         {% csrf_token %}
-        <button type="submit" class="btn btn-danger-outline btn-sm">🔄 Gerar novo token</button>
+        <button type="submit" class="btn btn-danger-outline btn-sm">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <polyline points="23 4 23 10 17 10"/>
+            <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+          </svg>
+          Gerar novo token
+        </button>
       </form>
     </div>
 
-    <p id="feedback-copia" style="font-size: 0.8rem; font-weight: 700; color: #15803d; margin: 0.6rem 0 0 0; min-height: 1.1rem;"></p>
+    <p id="feedback-copia" style="font-size: 0.82rem; font-weight: 700; color: var(--green-dark); margin: 0.65rem 0 0 0; min-height: 1.1rem;"></p>
 
-    <ol style="font-size: 0.82rem; color: var(--text-muted); padding-left: 1.2rem; margin: 0.5rem 0 0 0; line-height: 1.6;">
+    <ol style="font-size: 0.84rem; color: var(--text-muted); padding-left: 1.2rem; margin: 0.45rem 0 0 0; line-height: 1.65;">
       <li>Copie a pasta <code>agente_impressao</code> para o notebook principal (Windows conectado na Elgin i7).</li>
       <li>Salve o conteúdo acima em <code>agente_impressao\config.ini</code>.</li>
-      <li>Execute <code>instalar_inicializacao_windows.bat</code> uma única vez para iniciar invisível junto com o Windows.</li>
+      <li>Execute <code>instalar_inicializacao_windows.bat</code> uma única vez para iniciar silenciosamente com o Windows.</li>
     </ol>
   </div>
 </div>
 
 <!-- FILA RECENTE DE IMPRESSÃO -->
-<div class="content-card">
-  <div class="card-header-flex">
+<div class="content-card table-section">
+  <div class="section-header">
     <div>
-      <h2 class="card-title">Fila Recente de Impressão</h2>
+      <h2 class="section-title">Fila Recente de Impressão</h2>
       <p class="section-subtitle">Últimos 30 envios para a impressora principal.</p>
     </div>
-    <a href="{% url 'painel_impressao' %}" class="btn btn-outline btn-sm">↻ Atualizar</a>
+    <a href="{% url 'painel_impressao' %}" class="btn btn-secondary btn-sm">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="23 4 23 10 17 10"/>
+        <path d="M20.49 15a9 9 0 1 1-2.12-9.36L23 10"/>
+      </svg>
+      Atualizar
+    </a>
   </div>
 
   <div class="table-responsive">
@@ -152,14 +177,14 @@ cortar_papel = false</pre>
       <tbody>
         {% for t in trabalhos %}
         <tr>
-          <td class="text-bold">#{{ t.pk }}</td>
+          <td class="text-bold num">#{{ t.pk }}</td>
           <td>
             {{ t.get_tipo_display }}
             {% if t.reimpressao %}<small class="stock-pill">2ª via</small>{% endif %}
           </td>
           <td>
             {% if t.pedido %}
-              <a href="{% url 'pedido_detalhe' t.pedido.pk %}" style="text-decoration: underline; font-weight: 600;">
+              <a href="{% url 'pedido_detalhe' t.pedido.pk %}" class="table-code-link">
                 {{ t.pedido.mesa.nome_exibicao }} (Pedido #{{ t.pedido.pk }})
               </a>
             {% else %}
@@ -175,21 +200,44 @@ cortar_papel = false</pre>
           </td>
           <td class="text-center">
             {% if t.status == 'IMPRESSO' %}
-              <span class="badge-status-paid">✓ Impresso</span>
+              <span class="badge-status-paid">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="20 6 9 17 4 12"/>
+                </svg>
+                Impresso
+              </span>
             {% elif t.status == 'PENDENTE' %}
-              <span class="badge-status-open">⏳ Pendente</span>
+              <span class="badge-status-open">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/>
+                  <polyline points="12 6 12 12 16 14"/>
+                </svg>
+                Pendente
+              </span>
             {% elif t.status == 'IMPRIMINDO' %}
-              <span class="badge-status-open">🖨️ Imprimindo</span>
+              <span class="badge-status-open">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="6 9 6 2 18 2 18 9"/>
+                  <path d="M6 18H4a2 2 0 0 1-2-2v-5a2 2 0 0 1 2-2h16a2 2 0 0 1 2 2v5a2 2 0 0 1-2 2h-2"/>
+                  <rect x="6" y="14" width="12" height="8"/>
+                </svg>
+                Imprimindo
+              </span>
             {% else %}
-              <span style="display:inline-block;padding:0.25rem 0.65rem;font-size:0.75rem;font-weight:700;background:#fee2e2;color:#b91c1c;border-radius:20px;" title="{{ t.erro_mensagem }}">
-                ✕ Erro
+              <span class="badge-status-error" title="{{ t.erro_mensagem }}">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <circle cx="12" cy="12" r="10"/>
+                  <line x1="15" y1="9" x2="9" y2="15"/>
+                  <line x1="9" y1="9" x2="15" y2="15"/>
+                </svg>
+                Erro
               </span>
               {% if t.erro_mensagem %}
-              <div style="font-size: 0.72rem; color: #b91c1c; margin-top: 0.2rem; max-width: 240px;">{{ t.erro_mensagem }}</div>
+              <div style="font-size: 0.74rem; color: var(--red-dark); margin-top: 0.25rem; max-width: 240px;">{{ t.erro_mensagem }}</div>
               {% endif %}
             {% endif %}
           </td>
-          <td class="text-muted">{{ t.criado_em|date:"d/m H:i:s" }}</td>
+          <td class="text-muted num">{{ t.criado_em|date:"d/m H:i:s" }}</td>
           <td class="text-right">
             <form action="{% url 'reenviar_trabalho_impressao' t.pk %}" method="post" style="display:inline;">
               {% csrf_token %}
@@ -211,7 +259,7 @@ cortar_papel = false</pre>
   function copiarTexto(texto, msg) {
     navigator.clipboard.writeText(texto).then(() => {
       const el = document.getElementById("feedback-copia");
-      el.textContent = "✓ " + msg;
+      el.textContent = msg;
       setTimeout(() => { el.textContent = ""; }, 3500);
     });
   }

@@ -3,11 +3,20 @@
 {% block content %}
 <div class="page-header">
   <div class="header-titles">
+    <span class="page-eyebrow">Atendimento</span>
     <h1 class="page-title">Histórico de Pedidos</h1>
     <p class="page-subtitle">Acompanhe as últimas 100 comandas abertas e finalizadas.</p>
   </div>
   <div class="header-actions">
-    <a href="{% url 'mesas' %}" class="btn btn-primary">Abrir Pedido nas Mesas</a>
+    <a href="{% url 'mesas' %}" class="btn btn-primary">
+      <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <rect x="3" y="3" width="7" height="7" rx="1"/>
+        <rect x="14" y="3" width="7" height="7" rx="1"/>
+        <rect x="14" y="14" width="7" height="7" rx="1"/>
+        <rect x="3" y="14" width="7" height="7" rx="1"/>
+      </svg>
+      Abrir Pedido nas Mesas
+    </a>
   </div>
 </div>
 
@@ -16,19 +25,19 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>PEDIDO</th>
-          <th>MESA</th>
-          <th>STATUS</th>
-          <th>TOTAL</th>
-          <th>CRIADO EM</th>
-          <th class="text-right">AÇÕES</th>
+          <th>Pedido</th>
+          <th>Mesa</th>
+          <th>Status</th>
+          <th>Total</th>
+          <th>Criado em</th>
+          <th class="text-right">Ações</th>
         </tr>
       </thead>
       <tbody>
         {% for pedido in pedidos %}
           <tr>
             <td>
-              <a href="{% url 'pedido_detalhe' pedido.pk %}" class="table-code-link">
+              <a href="{% url 'pedido_detalhe' pedido.pk %}" class="table-code-link num">
                 #{{ pedido.pk|stringformat:"03d" }}
               </a>
             </td>
@@ -40,10 +49,15 @@
                 <span class="badge-status-open">Aberto</span>
               {% endif %}
             </td>
-            <td><strong>R$ {{ pedido.total|floatformat:2 }}</strong></td>
-            <td class="text-muted">{{ pedido.criado_em|date:"d/m/Y H:i" }}</td>
+            <td class="num"><strong>R$ {{ pedido.total|floatformat:2 }}</strong></td>
+            <td class="text-muted num">{{ pedido.criado_em|date:"d/m/Y H:i" }}</td>
             <td class="text-right">
-              <a href="{% url 'pedido_detalhe' pedido.pk %}" class="link-order-details">Ver comanda →</a>
+              <a href="{% url 'pedido_detalhe' pedido.pk %}" class="btn btn-royal-soft btn-sm">
+                Ver comanda
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <polyline points="9 18 15 12 9 6"/>
+                </svg>
+              </a>
             </td>
           </tr>
         {% empty %}

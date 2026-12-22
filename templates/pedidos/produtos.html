@@ -1,17 +1,30 @@
 {% extends 'base.html' %}
-{% block title %}Produtos & Categorias · MesaNexo{% endblock %}
+{% block title %}Produtos &amp; Categorias · MesaNexo{% endblock %}
 {% block content %}
 <div class="page-header">
   <div class="header-titles">
-    <h1 class="page-title">Cardápio, Categorias & Produtos</h1>
-    <p class="page-subtitle">Organize por categorias (cervejas, porções, drinks) e gerencie itens e preços comercializados.</p>
+    <span class="page-eyebrow">Cardápio</span>
+    <h1 class="page-title">Cardápio, Categorias &amp; Produtos</h1>
+    <p class="page-subtitle">Organize por categorias (cervejas, porções, drinks) e gerencie itens, preços e estoque.</p>
   </div>
-  <div class="header-actions" style="display: flex; gap: 0.5rem; flex-wrap: wrap;">
+  <div class="header-actions">
     {% if perms.pedidos.add_categoriaproduto %}
-      <a class="btn btn-secondary" href="{% url 'criar_categoria' %}">+ Nova Categoria</a>
+      <a class="btn btn-secondary" href="{% url 'criar_categoria' %}">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Nova Categoria
+      </a>
     {% endif %}
     {% if perms.pedidos.add_produto %}
-      <a class="btn btn-primary" href="{% url 'criar_produto' %}">+ Novo Produto</a>
+      <a class="btn btn-primary" href="{% url 'criar_produto' %}">
+        <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="12" y1="5" x2="12" y2="19"/>
+          <line x1="5" y1="12" x2="19" y2="12"/>
+        </svg>
+        Novo Produto
+      </a>
     {% endif %}
   </div>
 </div>
@@ -20,33 +33,49 @@
 <div class="content-card" style="padding: 1rem 1.25rem; margin-bottom: 1.25rem;">
   <div style="display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 0.75rem;">
     <div style="display: flex; align-items: center; gap: 0.5rem; flex-wrap: wrap;">
-      <span style="font-size: 0.82rem; font-weight: 700; color: var(--text-muted); text-transform: uppercase;">Categorias:</span>
-      <a href="{% url 'produtos' %}" class="btn btn-sm {% if not categoria_selecionada %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 20px;">
+      <span style="font-size: 0.76rem; font-weight: 800; color: var(--text-muted); text-transform: uppercase; letter-spacing: 0.06em; margin-right: 0.25rem;">Categorias:</span>
+      <a href="{% url 'produtos' %}" class="filter-pill {% if not categoria_selecionada %}active{% endif %}">
         Todas
       </a>
       {% for cat in categorias %}
-        <a href="{% url 'produtos' %}?categoria={{ cat.pk }}" class="btn btn-sm {% if categoria_selecionada == cat.pk|stringformat:'s' %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 20px; display: inline-flex; align-items: center; gap: 0.4rem;">
+        <a href="{% url 'produtos' %}?categoria={{ cat.pk }}" class="filter-pill {% if categoria_selecionada == cat.pk|stringformat:'s' %}active{% endif %}">
           <span>{{ cat.nome }}</span>
-          <span style="font-size: 0.75rem; opacity: 0.8; background: rgba(0,0,0,0.1); padding: 0.1rem 0.4rem; border-radius: 10px;">{{ cat.produtos.count }}</span>
+          <span class="filter-pill-count num">{{ cat.produtos.count }}</span>
         </a>
       {% endfor %}
-      <a href="{% url 'produtos' %}?categoria=sem_categoria" class="btn btn-sm {% if categoria_selecionada == 'sem_categoria' %}btn-primary{% else %}btn-secondary{% endif %}" style="border-radius: 20px;">
+      <a href="{% url 'produtos' %}?categoria=sem_categoria" class="filter-pill {% if categoria_selecionada == 'sem_categoria' %}active{% endif %}">
         Sem Categoria
       </a>
     </div>
 
     {% if categorias and perms.pedidos.change_categoriaproduto %}
-      <details style="font-size: 0.82rem;">
-        <summary style="cursor: pointer; color: var(--primary-color); font-weight: 600;">⚙️ Gerenciar Categorias</summary>
-        <div style="margin-top: 0.5rem; display: flex; flex-wrap: wrap; gap: 0.4rem; background: var(--bg-card); padding: 0.5rem; border: 1px solid var(--border-color); border-radius: 8px;">
+      <details style="font-size: 0.84rem;">
+        <summary style="cursor: pointer; color: var(--royal-700); font-weight: 700; display: inline-flex; align-items: center; gap: 0.4rem; padding: 0.35rem 0.65rem; border-radius: 8px; background: var(--royal-50); border: 1px solid var(--royal-200);">
+          <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+            <circle cx="12" cy="12" r="3"/>
+            <path d="M19.4 15a1.65 1.65 0 0 0 .33 1.82l.06.06a2 2 0 0 1 0 2.83 2 2 0 0 1-2.83 0l-.06-.06a1.65 1.65 0 0 0-1.82-.33 1.65 1.65 0 0 0-1 1.51V21a2 2 0 0 1-2 2 2 2 0 0 1-2-2v-.09A1.65 1.65 0 0 0 9 19.4a1.65 1.65 0 0 0-1.82.33l-.06.06a2 2 0 0 1-2.83 0 2 2 0 0 1 0-2.83l.06-.06a1.65 1.65 0 0 0 .33-1.82 1.65 1.65 0 0 0-1.51-1H3a2 2 0 0 1-2-2 2 2 0 0 1 2-2h.09A1.65 1.65 0 0 0 4.6 9a1.65 1.65 0 0 0-.33-1.82l-.06-.06a2 2 0 0 1 0-2.83 2 2 0 0 1 2.83 0l.06.06a1.65 1.65 0 0 0 1.82.33H9a1.65 1.65 0 0 0 1-1.51V3a2 2 0 0 1 2-2 2 2 0 0 1 2 2v.09a1.65 1.65 0 0 0 1 1.51 1.65 1.65 0 0 0 1.82-.33l.06-.06a2 2 0 0 1 2.83 0 2 2 0 0 1 0 2.83l-.06.06a1.65 1.65 0 0 0-.33 1.82V9a1.65 1.65 0 0 0 1.51 1H21a2 2 0 0 1 2 2 2 2 0 0 1-2 2h-.09a1.65 1.65 0 0 0-1.51 1z"/>
+          </svg>
+          Gerenciar Categorias
+        </summary>
+        <div style="margin-top: 0.6rem; display: flex; flex-wrap: wrap; gap: 0.45rem; background: var(--bg-surface-alt); padding: 0.65rem; border: 1px solid var(--border-color); border-radius: 10px;">
           {% for cat in categorias %}
-            <span style="display: inline-flex; align-items: center; gap: 0.3rem; background: #fff; padding: 0.2rem 0.5rem; border: 1px solid var(--border-color); border-radius: 4px;">
+            <span style="display: inline-flex; align-items: center; gap: 0.4rem; background: #fff; padding: 0.3rem 0.6rem; border: 1px solid var(--border-color); border-radius: 8px;">
               <strong>{{ cat.nome }}</strong>
-              <a href="{% url 'editar_categoria' cat.pk %}" title="Editar" style="color: var(--primary-color); text-decoration: none;">✏️</a>
+              <a href="{% url 'editar_categoria' cat.pk %}" title="Editar {{ cat.nome }}" aria-label="Editar {{ cat.nome }}" style="color: var(--royal-600); display: inline-flex;">
+                <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                  <path d="M11 4H4a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h14a2 2 0 0 0 2-2v-7"/>
+                  <path d="M18.5 2.5a2.121 2.121 0 0 1 3 3L12 15l-4 1 1-4 9.5-9.5z"/>
+                </svg>
+              </a>
               {% if perms.pedidos.delete_categoriaproduto %}
                 <form action="{% url 'excluir_categoria' cat.pk %}" method="post" style="display: inline;" onsubmit="return confirm('Deseja excluir a categoria {{ cat.nome }}? Os produtos continuarão no sistema sem categoria.')">
                   {% csrf_token %}
-                  <button type="submit" style="background: none; border: none; cursor: pointer; color: #dc2626; font-size: 0.8rem; padding: 0;" title="Excluir">✕</button>
+                  <button type="submit" style="background: none; border: none; cursor: pointer; color: var(--red-dark); display: inline-flex; padding: 0;" title="Excluir {{ cat.nome }}" aria-label="Excluir {{ cat.nome }}">
+                    <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                      <line x1="18" y1="6" x2="6" y2="18"/>
+                      <line x1="6" y1="6" x2="18" y2="18"/>
+                    </svg>
+                  </button>
                 </form>
               {% endif %}
             </span>
@@ -62,12 +91,12 @@
     <table class="data-table">
       <thead>
         <tr>
-          <th>PRODUTO</th>
-          <th>CATEGORIA</th>
-          <th>PREÇO UNITÁRIO</th>
-          <th>ESTOQUE</th>
-          <th>SITUAÇÃO</th>
-          <th class="text-right">AÇÕES</th>
+          <th>Produto</th>
+          <th>Categoria</th>
+          <th>Preço Unitário</th>
+          <th>Estoque</th>
+          <th>Situação</th>
+          <th class="text-right">Ações</th>
         </tr>
       </thead>
       <tbody>
@@ -78,27 +107,35 @@
                 {% if produto.imagem_url %}
                   <img src="{{ produto.imagem_url }}" alt="{{ produto.nome }}" class="product-thumb" loading="lazy">
                 {% else %}
-                  <div class="product-thumb-placeholder" title="Sem foto cadastrada">🍽️</div>
+                  <div class="product-thumb-placeholder" title="Sem foto cadastrada" aria-hidden="true">
+                    <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round">
+                      <path d="M18 2v8a4 4 0 0 1-4 4H6"/>
+                      <path d="M6 2v20"/>
+                      <path d="M18 14v8"/>
+                      <path d="M10 2v6"/>
+                      <path d="M14 2v6"/>
+                    </svg>
+                  </div>
                 {% endif %}
                 <span>{{ produto.nome }}</span>
               </div>
             </td>
             <td>
               {% if produto.categoria %}
-                <span class="stock-badge stock-badge-ok" style="background: #e0f2fe; color: #0369a1; border-color: #bae6fd;">
+                <span class="stock-badge stock-badge-cat">
                   {{ produto.categoria.nome }}
                 </span>
               {% else %}
-                <span class="text-muted" style="font-size: 0.8rem;">—</span>
+                <span class="text-muted" style="font-size: 0.82rem;">—</span>
               {% endif %}
             </td>
-            <td><strong>R$ {{ produto.preco|floatformat:2 }}</strong></td>
+            <td class="num"><strong>R$ {{ produto.preco|floatformat:2 }}</strong></td>
             <td>
               {% if produto.controlar_estoque %}
                 {% if produto.estoque <= 5 %}
-                  <span class="stock-badge stock-badge-low" title="Estoque baixo">{{ produto.estoque }} un.</span>
+                  <span class="stock-badge stock-badge-low num" title="Estoque baixo">{{ produto.estoque }} un.</span>
                 {% else %}
-                  <span class="stock-badge stock-badge-ok">{{ produto.estoque }} un.</span>
+                  <span class="stock-badge stock-badge-ok num">{{ produto.estoque }} un.</span>
                 {% endif %}
               {% else %}
                 <span class="text-muted" style="font-size: 0.85rem;">Livre</span>
@@ -119,7 +156,7 @@
               <div class="table-actions-group">
                 {% if perms.pedidos.change_produto %}
                   <a class="btn btn-secondary btn-sm" href="{% url 'editar_produto' produto.pk %}">Editar</a>
-                  
+
                   <form action="{% url 'alternar_status_produto' produto.pk %}" method="post" class="form-inline">
                     {% csrf_token %}
                     {% if produto.ativo %}

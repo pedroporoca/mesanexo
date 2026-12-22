@@ -3,7 +3,7 @@
 {% block content %}
 <div class="card-login-figma">
   <div class="login-topo-marca">
-    <div class="logo-icone-login">
+    <div class="logo-icone-login" aria-hidden="true">
       <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
         <path d="M18 2v8a4 4 0 0 1-4 4H6"/>
         <path d="M6 2v20"/>
@@ -14,7 +14,7 @@
     </div>
     <div class="login-textos-marca">
       <h1 class="login-titulo">MesaNexo</h1>
-      <span class="login-subtitulo">BAR MANAGEMENT</span>
+      <span class="login-subtitulo">Bar Management</span>
     </div>
   </div>
 
@@ -22,7 +22,13 @@
 
   {% if form.errors %}
     <div class="alert alert-error" role="alert">
-      <span class="alert-icon">✕</span>
+      <span class="alert-icon" aria-hidden="true">
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round">
+          <circle cx="12" cy="12" r="10"/>
+          <line x1="12" y1="8" x2="12" y2="12"/>
+          <line x1="12" y1="16" x2="12.01" y2="16"/>
+        </svg>
+      </span>
       <span class="alert-text">Usuário ou senha inválidos. Confira seus dados.</span>
     </div>
   {% endif %}
@@ -44,6 +50,10 @@
     <div class="acoes-login">
       <button type="submit" class="btn btn-primary btn-block">
         Entrar no Sistema
+        <svg class="icon" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+          <line x1="5" y1="12" x2="19" y2="12"/>
+          <polyline points="12 5 19 12 12 19"/>
+        </svg>
       </button>
     </div>
   </form>

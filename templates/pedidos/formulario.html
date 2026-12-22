@@ -3,9 +3,19 @@
 {% block content %}
 <div class="back-nav-bar">
   {% if voltar_url %}
-    <a href="{% url voltar_url %}" class="back-link">← Voltar para {{ voltar_url|capfirst }}</a>
+    <a href="{% url voltar_url %}" class="back-link">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+      Voltar para {{ voltar_url|capfirst }}
+    </a>
   {% else %}
-    <a href="javascript:history.back()" class="back-link">← Voltar</a>
+    <a href="javascript:history.back()" class="back-link">
+      <svg class="icon icon-sm" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+        <polyline points="15 18 9 12 15 6"/>
+      </svg>
+      Voltar
+    </a>
   {% endif %}
 </div>
 
@@ -47,7 +57,7 @@
       <!-- SEÇÃO ESPECIAL DE IMAGEM DO PRODUTO (BUSCA AUTOMÁTICA E MANUAL) -->
       <div class="form-group">
         <label class="form-label">Imagem do Produto</label>
-        
+
         <div class="image-selector-widget">
           <!-- Pré-visualização da imagem atual / selecionada -->
           <div class="image-preview-container">
@@ -55,7 +65,15 @@
               {% if produto.imagem_url %}
                 <img src="{{ produto.imagem_url }}" alt="Preview" id="preview-img">
               {% else %}
-                <span class="placeholder-icon" id="preview-placeholder">🍽️</span>
+                <span class="placeholder-icon" id="preview-placeholder" aria-hidden="true">
+                  <svg width="32" height="32" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                    <path d="M18 2v8a4 4 0 0 1-4 4H6"/>
+                    <path d="M6 2v20"/>
+                    <path d="M18 14v8"/>
+                    <path d="M10 2v6"/>
+                    <path d="M14 2v6"/>
+                  </svg>
+                </span>
                 <img src="" alt="Preview" id="preview-img" style="display: none;">
               {% endif %}
             </div>
@@ -64,15 +82,19 @@
                 {% if produto.imagem_url %}Foto cadastrada{% else %}Nenhuma foto selecionada{% endif %}
               </span>
               <span class="image-preview-desc">
-                Você pode pesquisar uma imagem automaticamente ou enviar um arquivo do seu dispositivo.
+                Pesquise uma imagem automaticamente ou envie um arquivo do seu dispositivo.
               </span>
             </div>
           </div>
 
           <!-- 1. Pesquisa Automática via API REST -->
           <div class="image-search-box">
-            <label class="form-label" style="font-size: 0.8rem; margin-bottom: 0.35rem;">
-              🔍 Pesquisa Automática de Imagens (via API REST)
+            <label for="input-termo-busca" class="form-label" style="font-size: 0.82rem; margin-bottom: 0.4rem; display: flex; align-items: center; gap: 0.4rem;">
+              <svg class="icon icon-sm text-royal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <circle cx="11" cy="11" r="8"/>
+                <line x1="21" y1="21" x2="16.65" y2="16.65"/>
+              </svg>
+              Pesquisa Automática de Imagens
             </label>
             <div class="image-search-bar">
               <input type="text" id="input-termo-busca" class="form-control" placeholder="Ex: Cerveja, Caipirinha, Porção...">
@@ -81,7 +103,7 @@
               </button>
             </div>
             <small class="form-help-text" id="msg-busca-status">
-              Dica: clique em "Pesquisar" ou digite o nome do produto acima. Se não escolher nenhuma foto, buscaremos uma automaticamente ao salvar!
+              Dica: clique em "Pesquisar" ou digite o nome do produto acima. Se não escolher nenhuma foto, buscaremos uma automaticamente ao salvar.
             </small>
 
             <!-- Grid de candidatos retornados pela API -->
@@ -96,10 +118,15 @@
             {% endfor %}
           </div>
 
-          <!-- 2. Opção de Alterar Foto Manualmente (Upload de Arquivo) -->
+          <!-- 2. Upload Manual -->
           <div style="margin-top: 1.25rem; padding-top: 1rem; border-top: 1px solid var(--border-color);">
-            <label for="id_foto_manual" class="form-label" style="font-size: 0.82rem;">
-              📁 Ou envie uma foto manualmente do seu computador:
+            <label for="id_foto_manual" class="form-label" style="font-size: 0.82rem; display: flex; align-items: center; gap: 0.4rem;">
+              <svg class="icon icon-sm text-royal" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
+                <path d="M21 15v4a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2v-4"/>
+                <polyline points="17 8 12 3 7 8"/>
+                <line x1="12" y1="3" x2="12" y2="15"/>
+              </svg>
+              Ou envie uma foto manualmente do seu computador:
             </label>
             {{ form.foto }}
             {% for error in form.foto.errors %}
@@ -132,7 +159,6 @@
           const previewPlaceholder = document.getElementById("preview-placeholder");
           const previewStatus = document.getElementById("preview-status");
 
-          // Sincroniza termo de busca inicial com o nome do produto
           if (inputNome && inputBusca && !inputBusca.value) {
             inputBusca.value = inputNome.value;
           }
@@ -145,10 +171,9 @@
             });
           }
 
-          // Função para buscar imagens na API REST do Django
           async function buscarImagensAPI(termo) {
             if (!termo || termo.trim().length === 0) return;
-            msgBuscaStatus.textContent = "Buscando sugestões de imagens na API...";
+            msgBuscaStatus.textContent = "Buscando sugestões de imagens...";
             gridSugestoes.style.display = "grid";
             gridSugestoes.innerHTML = "<p style='grid-column: 1/-1; font-size: 0.85rem; color: var(--text-muted);'>Pesquisando imagens candidatas...</p>";
 
@@ -177,11 +202,9 @@
                 `;
 
                 card.addEventListener("click", function () {
-                  // Marca card selecionado
                   document.querySelectorAll(".suggestion-card").forEach(c => c.classList.remove("selected"));
                   card.classList.add("selected");
 
-                  // Atualiza campo foto_url e preview
                   const selectedUrl = item.thumb || item.url;
                   inputFotoUrl.value = selectedUrl;
                   previewImg.src = selectedUrl;
@@ -189,7 +212,6 @@
                   if (previewPlaceholder) previewPlaceholder.style.display = "none";
                   previewStatus.textContent = "Imagem selecionada da busca automática";
 
-                  // Se havia upload manual, limpa para priorizar a foto selecionada
                   if (inputFotoManual) inputFotoManual.value = "";
                 });
 
@@ -218,7 +240,6 @@
             });
           }
 
-          // Preview instantâneo quando o usuário escolhe um arquivo manual do computador
           if (inputFotoManual) {
             inputFotoManual.addEventListener("change", function () {
               const file = this.files[0];
@@ -229,7 +250,6 @@
                   previewImg.style.display = "block";
                   if (previewPlaceholder) previewPlaceholder.style.display = "none";
                   previewStatus.textContent = "Foto carregada manualmente (" + file.name + ")";
-                  // Limpa seleção automática para não conflitar
                   inputFotoUrl.value = "";
                   document.querySelectorAll(".suggestion-card").forEach(c => c.classList.remove("selected"));
                 };
@@ -244,7 +264,7 @@
     <div class="form-actions-bar">
       <button type="submit" class="btn btn-primary">Salvar</button>
       {% if voltar_url %}
-        <a href="{% url voltar_url %}" class="btn btn-secondary">Cancelar</a>
+        <a href="{% url voltar_url %}" class="btn btn-outline">Cancelar</a>
       {% endif %}
     </div>
   </form>
